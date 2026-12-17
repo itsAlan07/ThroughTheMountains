@@ -32,22 +32,33 @@ function buildNormalLayer() {
     show_level: SHOW_LEVEL.ONLY_NORMAL,
   })
 
-  // 1b. Live ultra-minimal compass bezel:
-  //     - Rotating 480x480 tick ring (45° intercardinal ticks only)
+  // 1b. Live ultra-minimal, GPU-lightweight compass bezel:
+  //     - 4 tiny 20x20 radial tick sprites at 45°/135°/225°/315° (replaces heavy 480x480 full-screen blit)
   //     - 4 separate upright cardinal sprites (N, E, S, W) that orbit along the pure black
   //       perimeter band while always staying vertical (never tilted or upside down).
-  refs.compassRing = createWidget(W.IMG, {
-    x: 0,
-    y: 0,
-    w: SCREEN.W,
-    h: SCREEN.H,
-    pos_x: 0,
-    pos_y: 0,
-    center_x: SCREEN.CX,
-    center_y: SCREEN.CY,
-    angle: 0,
-    src: COMPASS.src,
-    show_level: SHOW_LEVEL.ONLY_NORMAL,
+  refs.compassTicks = COMPASS.TICK_OFFSETS.map((offsetDeg) => {
+    const rad = ((offsetDeg - 90) * Math.PI) / 180
+    const x = Math.round(SCREEN.CX + Math.cos(rad) * COMPASS.TICK_RADIUS - COMPASS.TICK_CENTER)
+    const y = Math.round(SCREEN.CY + Math.sin(rad) * COMPASS.TICK_RADIUS - COMPASS.TICK_CENTER)
+    return {
+      offsetDeg,
+      lastX: x,
+      lastY: y,
+      lastAngle: offsetDeg,
+      widget: createWidget(W.IMG, {
+        x,
+        y,
+        w: COMPASS.TICK_SIZE,
+        h: COMPASS.TICK_SIZE,
+        pos_x: 0,
+        pos_y: 0,
+        center_x: COMPASS.TICK_CENTER,
+        center_y: COMPASS.TICK_CENTER,
+        angle: offsetDeg,
+        src: COMPASS.TICK_SRC,
+        show_level: SHOW_LEVEL.ONLY_NORMAL,
+      }),
+    }
   })
 
   refs.compassCardinals = COMPASS.CARDINALS.map((c) => {
@@ -234,28 +245,28 @@ function buildNormalLayer() {
     show_level: SHOW_LEVEL.ONLY_NORMAL,
   })
 
-  // 5 optically kerned sprite slots: [H1, H2, ':', M1, M2]
+  // 5 optically kerned sprite slots: [H1, H2, ':', M1, M2] (96px tall)
   for (let i = 0; i < 5; i++) {
     refs.clockNormal.push(
       createWidget(W.IMG, {
         x: 0,
         y: LAYOUT.CLOCK_Y,
-        w: 64,
-        h: 82,
+        w: 68,
+        h: 96,
         src: i === 2 ? 'clock/colon.png' : 'clock/0.png',
         show_level: SHOW_LEVEL.ONLY_NORMAL,
       })
     )
   }
 
-  // 2 smaller seconds sprite slots: [S1, S2]
+  // 2 smaller seconds sprite slots: [S1, S2] (32px tall)
   for (let i = 0; i < 2; i++) {
     refs.secNormal.push(
       createWidget(W.IMG, {
-        x: 340 + i * 18,
+        x: 344 + i * 20,
         y: LAYOUT.SEC_Y,
-        w: 20,
-        h: 28,
+        w: 22,
+        h: 32,
         src: 'clock/sec/0.png',
         show_level: SHOW_LEVEL.ONLY_NORMAL,
       })
@@ -419,8 +430,8 @@ function buildAodLayer(refs) {
       createWidget(W.IMG, {
         x: 0,
         y: LAYOUT.CLOCK_Y,
-        w: 64,
-        h: 82,
+        w: 68,
+        h: 96,
         src: i === 2 ? 'clock_aod/colon.png' : 'clock_aod/0.png',
         show_level: SHOW_LEVEL.ONLY_AOD,
       })

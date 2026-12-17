@@ -55,17 +55,22 @@ export const HYBRID_LEVEL = {
   images: Array.from({ length: 21 }, (_v, i) => `hybrid/${i}.png`),
 }
 
-// Live ultra-minimal compass bezel:
-//   - Rotating 480x480 ring contains only clean 45° intercardinal ticks
-//   - 4 upright cardinal sprites (N, E, S, W) orbit at LABEL_RADIUS staying always vertical
-//   - High-frequency sensor + 30fps shortest-arc interpolation for fluid motion
+// Live ultra-minimal, GPU-lightweight compass bezel:
+//   - 4 tiny 20x20 radial tick sprites at 45°/135°/225°/315° (68x less GPU fillrate than a 480x480 ring)
+//   - 4 upright cardinal sprites (N, E, S, W) orbiting at LABEL_RADIUS staying always vertical
+//   - FREQ_MODE_HIGH + direct-read 50 FPS (20ms) shortest-arc interpolation for snappy fluid motion
 export const COMPASS = {
-  src: 'compass_ring.png',
   LABEL_RADIUS: 225.5,
-  ANIM_INTERVAL_MS: 33, // ~30 FPS smooth interpolation while awake
-  LERP_FACTOR: 0.34,    // Responsive critically-damped feel
-  SNAP_EPSILON_DEG: 0.25,
-  REDRAW_EPSILON_DEG: 0.35,
+  TICK_RADIUS: 226.5,
+  TICK_SRC: 'compass/tick.png',
+  TICK_SIZE: 20,
+  TICK_CENTER: 10,
+  TICK_OFFSETS: [45, 135, 225, 315],
+  ANIM_INTERVAL_MS: 20, // 50 FPS smooth interpolation while turning
+  LERP_FACTOR: 0.55,    // Snappy, responsive tracking with zero rubber-band lag
+  SNAP_EPSILON_DEG: 0.15,
+  REDRAW_EPSILON_DEG: 0.25,
+  COAST_FRAMES: 20,     // Keep 50Hz direct polling for ~400ms after last turn, then auto-idle
   CARDINALS: [
     { key: 'N', offsetDeg: 0, src: 'compass/n.png', w: 24, h: 24 },
     { key: 'E', offsetDeg: 90, src: 'compass/e.png', w: 20, h: 20 },
@@ -152,11 +157,11 @@ export const LAYOUT = {
   SUNSET_ICON: { x: 284, y: 140, w: 20, h: 18 },
   SUNSET_VAL: { x: 310, y: 139, w: 94, h: 19 },
 
-  DATE: { x: 110, y: 180, w: 260, h: 26 },
-  CLOCK_Y: 212,
+  DATE: { x: 110, y: 174, w: 260, h: 24 },
+  CLOCK_Y: 204,
   CLOCK_GAP: 4,
-  SEC_Y: 260,
-  SEC_GAP: 10,
+  SEC_Y: 262,
+  SEC_GAP: 9,
 
   DIST_ICON: { x: 76, y: 322, w: 18, h: 18 },
   DIST_VAL: { x: 100, y: 321, w: 126, h: 20 },
@@ -175,10 +180,10 @@ export const LAYOUT = {
 // Clickable hotzones (non-overlapping, generously sized for outdoor glove/finger taps)
 export const HITBOXES = {
   STRESS: { x: 155, y: 24, w: 170, h: 68 },
-  WEATHER: { x: 64, y: 98, w: 150, h: 72 },
-  SUN: { x: 268, y: 98, w: 148, h: 72 },
-  DATE: { x: 120, y: 176, w: 240, h: 32 },
-  CLOCK: { x: 88, y: 210, w: 304, h: 92 },
+  WEATHER: { x: 64, y: 98, w: 150, h: 70 },
+  SUN: { x: 268, y: 98, w: 148, h: 70 },
+  DATE: { x: 120, y: 171, w: 240, h: 30 },
+  CLOCK: { x: 76, y: 202, w: 328, h: 104 },
   ACTIVITY: { x: 64, y: 312, w: 162, h: 70 },
   HEART_RATE: { x: 268, y: 312, w: 148, h: 34 },
   BATTERY: { x: 268, y: 347, w: 148, h: 36 },

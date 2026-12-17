@@ -3,167 +3,167 @@ export const GLYPH_METRICS = {
   "clock": {
     "0": {
       "src": "clock/0.png",
-      "w": 47,
-      "h": 82
+      "w": 55,
+      "h": 96
     },
     "1": {
       "src": "clock/1.png",
-      "w": 34,
-      "h": 82
+      "w": 39,
+      "h": 96
     },
     "2": {
       "src": "clock/2.png",
-      "w": 44,
-      "h": 82
+      "w": 52,
+      "h": 96
     },
     "3": {
       "src": "clock/3.png",
-      "w": 46,
-      "h": 82
+      "w": 53,
+      "h": 96
     },
     "4": {
       "src": "clock/4.png",
-      "w": 50,
-      "h": 82
+      "w": 58,
+      "h": 96
     },
     "5": {
       "src": "clock/5.png",
-      "w": 45,
-      "h": 82
+      "w": 53,
+      "h": 96
     },
     "6": {
       "src": "clock/6.png",
-      "w": 45,
-      "h": 82
+      "w": 53,
+      "h": 96
     },
     "7": {
       "src": "clock/7.png",
-      "w": 43,
-      "h": 82
+      "w": 51,
+      "h": 96
     },
     "8": {
       "src": "clock/8.png",
-      "w": 46,
-      "h": 82
+      "w": 54,
+      "h": 96
     },
     "9": {
       "src": "clock/9.png",
-      "w": 45,
-      "h": 82
+      "w": 53,
+      "h": 96
     },
     ":": {
       "src": "clock/colon.png",
-      "w": 18,
-      "h": 82
+      "w": 20,
+      "h": 96
     }
   },
   "clockAod": {
     "0": {
       "src": "clock_aod/0.png",
-      "w": 47,
-      "h": 82
+      "w": 55,
+      "h": 96
     },
     "1": {
       "src": "clock_aod/1.png",
-      "w": 34,
-      "h": 82
+      "w": 39,
+      "h": 96
     },
     "2": {
       "src": "clock_aod/2.png",
-      "w": 44,
-      "h": 82
+      "w": 52,
+      "h": 96
     },
     "3": {
       "src": "clock_aod/3.png",
-      "w": 46,
-      "h": 82
+      "w": 53,
+      "h": 96
     },
     "4": {
       "src": "clock_aod/4.png",
-      "w": 50,
-      "h": 82
+      "w": 58,
+      "h": 96
     },
     "5": {
       "src": "clock_aod/5.png",
-      "w": 45,
-      "h": 82
+      "w": 53,
+      "h": 96
     },
     "6": {
       "src": "clock_aod/6.png",
-      "w": 45,
-      "h": 82
+      "w": 53,
+      "h": 96
     },
     "7": {
       "src": "clock_aod/7.png",
-      "w": 43,
-      "h": 82
+      "w": 51,
+      "h": 96
     },
     "8": {
       "src": "clock_aod/8.png",
-      "w": 46,
-      "h": 82
+      "w": 54,
+      "h": 96
     },
     "9": {
       "src": "clock_aod/9.png",
-      "w": 45,
-      "h": 82
+      "w": 53,
+      "h": 96
     },
     ":": {
       "src": "clock_aod/colon.png",
-      "w": 18,
-      "h": 82
+      "w": 20,
+      "h": 96
     }
   },
   "seconds": {
     "0": {
       "src": "clock/sec/0.png",
       "w": 17,
-      "h": 28
+      "h": 32
     },
     "1": {
       "src": "clock/sec/1.png",
       "w": 17,
-      "h": 28
+      "h": 32
     },
     "2": {
       "src": "clock/sec/2.png",
       "w": 17,
-      "h": 28
+      "h": 32
     },
     "3": {
       "src": "clock/sec/3.png",
       "w": 17,
-      "h": 28
+      "h": 32
     },
     "4": {
       "src": "clock/sec/4.png",
       "w": 17,
-      "h": 28
+      "h": 32
     },
     "5": {
       "src": "clock/sec/5.png",
       "w": 17,
-      "h": 28
+      "h": 32
     },
     "6": {
       "src": "clock/sec/6.png",
       "w": 17,
-      "h": 28
+      "h": 32
     },
     "7": {
       "src": "clock/sec/7.png",
       "w": 17,
-      "h": 28
+      "h": 32
     },
     "8": {
       "src": "clock/sec/8.png",
       "w": 17,
-      "h": 28
+      "h": 32
     },
     "9": {
       "src": "clock/sec/9.png",
       "w": 17,
-      "h": 28
+      "h": 32
     }
   }
 }

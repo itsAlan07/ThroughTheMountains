@@ -53,10 +53,10 @@ zeus preview --target "Amazfit T-Rex 3 Pro (48mm)"
 - **Sfondo & Topografia**: nero profondo `#050505` con isoipse alpine procedurali anti-aliased in `#1E2022` (e curve direttrici in `#282A2D`) confinate entro `r = 212.5 px`, lasciando una corona esterna dedicata (`r = 213..238 px`) in nero puro `#050505` priva di interferenze topografiche.
 - **Ghiera Bussola Ultra-Minimal in Tempo Reale**:
   - Solo i 4 punti cardinali principali (**`N`** in `#E05A2B` più grande/marcato; **`E`**, **`S`**, **`W`** in bianco `#FFFFFF` ad alto contrasto) che orbitano lungo la corona nera restando **sempre dritti in verticale** (mai inclinati o capovolti).
-  - Solo 4 tacche radiali pulite ogni `45°` (`45°`, `135°`, `225°`, `315°`, nessuna micro-tacca fitta) e triangolo fisso `#E05A2B` ben spaziato a ore 12 sopra l'arco `STRESS`.
-  - Sensore `Compass` impostato in `FREQ_MODE_HIGH` con interpolazione fluida a ~30 FPS sul percorso angolare più breve (si mette automaticamente a riposo a polso fermo e si arresta in AOD/pausa per risparmiare batteria).
-- **Tipografia**: **Space Grotesk Bold (700)** per ora `HH:MM`, secondi `SS` in `#E05A2B`, data compatta e cardinali; **JetBrains Mono Medium (500)** per i dati telemetrici.
-- **AOD Essenziale a Basso Consumo**: sfondo nero puro `#000000`, zero secondi, zero bussola, cifre vuote ad alto contrasto (`#B4B4B4` con due punti `#B84A24`) verificate programmaticamente a **3.29% OPR** (`10:09`) e **4.06% OPR** nel caso peggiore (`88:88`) — ben al di sotto della soglia massima Zepp del `10%`.
+  - Solo 4 tacche radiali pulite ogni `45°` (`45°`, `135°`, `225°`, `315°`) realizzate come sprite leggeri `20×20` al posto di una texture 480×480 a schermo intero (~68× meno carico GPU per frame), più triangolo fisso `#E05A2B` ben spaziato a ore 12 sopra l'arco `STRESS`.
+  - Sensore `Compass` in `FREQ_MODE_HIGH` con lettura diretta e interpolazione reattiva a **50 FPS (`20 ms`)** sul percorso angolare più breve (avanza subito sul callback, resta attivo per ~400 ms di coasting e poi si mette a riposo a polso fermo; si arresta in AOD/pausa per risparmiare batteria).
+- **Tipografia**: **Space Grotesk Bold (700)** per ora `HH:MM` (`96 px`), secondi `SS` (`32 px` in `#E05A2B`), data compatta e cardinali; **JetBrains Mono Medium (500)** per i dati telemetrici.
+- **AOD Essenziale a Basso Consumo**: sfondo nero puro `#000000`, zero secondi, zero bussola, cifre vuote ad alto contrasto (`#B4B4B4` con due punti `#B84A24`) verificate programmaticamente a **3.95% OPR** (`10:09`) e **4.81% OPR** nel caso peggiore (`88:88`) — ben al di sotto della soglia massima Zepp del `10%`.
 
 ---
 
@@ -71,9 +71,9 @@ zeus preview --target "Amazfit T-Rex 3 Pro (48mm)"
 | **In basso a sinistra** | Distanza giornaliera + Passi | `TEXT_IMG` (`data_type.DISTANCE`, auto `km`/`mi`) + `@zos/sensor` `Step` | `-- km` / `--` |
 | **In basso a destra** | Frequenza cardiaca + Batteria | `@zos/sensor` `HeartRate` (`getLast`/`onCurrentChange`) + `Battery` | `-- bpm` / `--%` (icona arancio `≤ 20%`) |
 | **Arco Inferiore** | Hybrid Charge (0–100) + arco | `data_type.BIO_CHARGE` (risolto per-chiave da `@zos/ui` **o** `hmUI.data_type`, fallback `READINESS`) su `TEXT_IMG` + `IMG_LEVEL` (21 frame d'arco) | `--` |
-| **Ghiera** | Bussola live fluida | `@zos/sensor` `Compass` (`device:os.compass`, `FREQ_MODE_HIGH` + interpolazione 30 FPS), tacche 45° + `N/E/S/W` dritti | Nord in alto |
+| **Ghiera** | Bussola live reattiva | `@zos/sensor` `Compass` (`device:os.compass`, `FREQ_MODE_HIGH` + 50 FPS direct-read), 4 sprite tacche `20×20` + `N/E/S/W` dritti | Nord in alto |
 
-> **Ottimizzazione batteria**: tramite `WIDGET_DELEGATE`, il timer dei secondi (`1 Hz`), il sensore/animazione della bussola (`Compass` + timer 30 FPS) e il listener continuo `HeartRate.onCurrentChange` vengono sospesi automaticamente in `pause_call` (schermo spento / AOD / cambio schermata) e tutti i listener vengono deregistati in `onDestroy()`.
+> **Ottimizzazione batteria**: tramite `WIDGET_DELEGATE`, il timer dei secondi (`1 Hz`), il sensore/animazione della bussola (`Compass` + timer 50 FPS) e il listener continuo `HeartRate.onCurrentChange` vengono sospesi automaticamente in `pause_call` (schermo spento / AOD / cambio schermata) e tutti i listener vengono deregistati in `onDestroy()`.
 
 ---
 

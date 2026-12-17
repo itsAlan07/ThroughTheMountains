@@ -286,9 +286,10 @@ assert.ok(
   'No ARC_PROGRESS should rely on data_type binding'
 )
 
-// Verify compass ring + 4 upright cardinal sprites (N, E, S, W) + smooth 30fps interpolation
-const ring = createdWidgets.find((w) => w.props.src === 'compass_ring.png')
-assert.ok(ring, 'Compass ring widget must exist')
+// Verify 4 lightweight 20x20 tick sprites + 4 upright cardinal sprites (N, E, S, W) + 50Hz interpolation
+const tickSprites = createdWidgets.filter((w) => w.props.src === 'compass/tick.png')
+assert.equal(tickSprites.length, 4, 'Expected 4 lightweight 20x20 compass tick sprites (45/135/225/315°)')
+assert.ok(!createdWidgets.find((w) => w.props.src === 'compass_ring.png'), 'Heavy 480x480 compass_ring.png must not be used')
 const nSprite = createdWidgets.find((w) => w.props.src === 'compass/n.png')
 const eSprite = createdWidgets.find((w) => w.props.src === 'compass/e.png')
 const sSprite = createdWidgets.find((w) => w.props.src === 'compass/s.png')
@@ -297,33 +298,32 @@ assert.ok(nSprite && eSprite && sSprite && wSprite, 'All 4 upright cardinal spri
 assert.equal(nSprite.props.angle, undefined, 'Cardinal N must stay upright (never rotated)')
 assert.equal(compassRunning, 1, 'Compass must start in active mode')
 assert.equal(compassFreqMode, zosSensorMock.FREQ_MODE_HIGH, 'Compass must use FREQ_MODE_HIGH for smooth updates')
-assert.equal(ring.props.angle, 0, 'Uncalibrated compass must hold North-up')
+assert.equal(tickSprites[0].props.angle, 45, 'Uncalibrated compass must hold North-up (first tick at 45°)')
 
 // First valid heading snaps immediately (no sluggish spin on wake)
 mockState.heading = 90
 globalThis.__compassCb()
-assert.equal(ring.props.angle, 270, 'First heading 90° (facing East) must snap ring to 270°')
+assert.equal(tickSprites[0].props.angle, 315, 'First heading 90° (facing East) must move 45° tick to 315°')
 assert.ok(nSprite.props.x < 40, 'Heading 90° must place upright N at 9 o\'clock (left edge)')
 assert.ok(eSprite.props.y < 30, 'Heading 90° must place upright E at 12 o\'clock (top)')
 
-// Subsequent heading changes animate smoothly via 30fps interpolation timer and auto-stop when settled
+// Subsequent heading changes advance immediately + animate smoothly at 50Hz (20ms) and auto-idle after coast
 mockState.heading = 0
 globalThis.__compassCb()
+assert.ok(tickSprites[0].props.angle > 315 || tickSprites[0].props.angle < 45, 'Callback frame must immediately advance along shortest arc')
 const stepAnim = () => {
   for (const t of [...timerCallbacks.values()]) {
-    if (t.interval === 33) t.cb()
+    if (t.interval === 20) t.cb()
   }
 }
-stepAnim()
-assert.ok(ring.props.angle > 270 && ring.props.angle < 360, 'First interpolation frame must move smoothly along shortest arc')
-for (let k = 0; k < 40; k++) stepAnim()
-assert.equal(ring.props.angle, 0, 'Interpolation must converge cleanly to 0° (North at 12 o\'clock)')
-assert.equal([...timerCallbacks.values()].filter((t) => t.interval === 33).length, 0, 'Compass anim timer must auto-stop when settled')
+for (let k = 0; k < 50; k++) stepAnim()
+assert.equal(tickSprites[0].props.angle, 45, '50Hz interpolation must converge cleanly to 45° (North at 12 o\'clock)')
+assert.equal([...timerCallbacks.values()].filter((t) => t.interval === 20).length, 0, 'Compass anim timer must auto-stop after coast')
 
 // INVALID reading holds last orientation
 mockState.heading = 'INVALID'
 globalThis.__compassCb()
-assert.equal(ring.props.angle, 0, 'INVALID heading must hold last orientation')
+assert.equal(tickSprites[0].props.angle, 45, 'INVALID heading must hold last orientation')
 
 // 2. Verify every referenced PNG asset exists on disk
 const assetPaths = new Set()
