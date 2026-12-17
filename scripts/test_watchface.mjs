@@ -233,9 +233,15 @@ watchfaceConfig.build()
 const textValues = () => createdWidgets.filter((w) => w.widgetType === 'TEXT').map((w) => w.props.TEXT ?? w.props.text)
 assert.ok(textValues().includes('GIO 17 DIC'), 'Localized Italian date should render without extra text')
 assert.ok(textValues().includes('--'), 'Stress & steps should gracefully fallback to --')
-assert.ok(textValues().includes('-- KM'), 'Distance should gracefully fallback to -- KM')
-assert.ok(textValues().includes('-- BPM'), 'Heart rate should gracefully fallback to -- BPM')
+assert.ok(textValues().includes('-- bpm'), 'Heart rate should gracefully fallback to -- bpm')
 assert.ok(textValues().includes('--%'), 'Battery should gracefully fallback to --%')
+
+// Verify firmware-native Distance TEXT_IMG binding (DATA_TYPE.DISTANCE)
+const distWidget = createdWidgets.find(
+  (w) => w.widgetType === 'TEXT_IMG' && w.props.type === zosUiMock.data_type.DISTANCE
+)
+assert.ok(distWidget, 'Daily distance must be bound natively via TEXT_IMG + DATA_TYPE.DISTANCE')
+assert.ok(distWidget.props.dot_image && distWidget.props.unit_en && distWidget.props.imperial_unit_en, 'Distance widget must define dot and km/mi units')
 
 // 2. Verify every referenced PNG asset exists on disk
 const assetPaths = new Set()
@@ -256,18 +262,16 @@ for (const rel of assetPaths) {
 const delegate = createdWidgets.find((w) => w.widgetType === 'WIDGET_DELEGATE')
 assert.ok(delegate, 'WIDGET_DELEGATE must be registered')
 
-mockState.stress = 34
-mockState.hrLast = 69
-mockState.steps = 2840
-mockState.distance = 820
+mockState.stress = 32
+mockState.hrLast = 64
+mockState.steps = 8940
 mockState.battery = 18 // low battery test
 delegate.props.resume_call()
 
 const liveTexts = textValues()
-assert.ok(liveTexts.includes('34'), 'Stress should update to 34')
-assert.ok(liveTexts.includes('69 BPM'), 'Heart rate should update to 69 BPM')
-assert.ok(liveTexts.includes('2840'), 'Steps should format as 2840')
-assert.ok(liveTexts.includes('0.8 KM'), 'Distance should format as 0.8 KM')
+assert.ok(liveTexts.includes('32'), 'Stress should update to 32')
+assert.ok(liveTexts.includes('64 bpm'), 'Heart rate should update to 64 bpm')
+assert.ok(liveTexts.includes('8,940'), 'Steps should format as 8,940')
 assert.ok(liveTexts.includes('18%'), 'Battery should update to 18%')
 
 // 4. Verify interactive touch zones

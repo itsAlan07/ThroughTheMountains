@@ -1,6 +1,6 @@
 /**
  * Visual tokens, coordinates, and bitmap font maps for ThroughTheMountains v0.1.
- * Style: @isoipse_minimal_nero (1:1 matched to reference)
+ * Style: @isoipse_minimal_nero
  * Target: Amazfit T-Rex 3 Pro 48mm (480x480 circular AMOLED, designWidth: 480)
  */
 
@@ -11,40 +11,41 @@ export const SCREEN = {
   CY: 240,
 }
 
+// Neutral grays intentionally keep R === G === B to avoid RGB565 blue/green tinting on AMOLED.
 export const COLORS = {
   BG: 0x050505,
   BG_AOD: 0x000000,
-  ISOIPSE: 0x1d1f21,
-  CARDINAL_RED: 0xdd3e3b,
-  CARDINAL_AMBER: 0xd98a3e,
-  ARC_TRACK: 0x303235,
-  ARC_FILL: 0xcaccca,
+  ISOIPSE: 0x1e2022,
+  ACCENT: 0xe05a2b,
   WHITE: 0xffffff,
-  LABEL_GRAY: 0xa6aaae,
+  LIGHT_GRAY: 0xd4d4d4,
+  MID_GRAY: 0x8e8e8e,
+  TRACK: 0x242424,
   AOD_DATE: 0x9a9a9a,
 }
 
-// Arc geometry — Zepp OS ARC_PROGRESS clock orientation:
+// Arc geometry — Zepp OS ARC_PROGRESS uses clock orientation:
 // 0° = 12 o'clock, 90° = 3 o'clock, 180° = 6 o'clock, 270° = 9 o'clock.
 export const ARCS = {
   STRESS: {
     center_x: 240,
     center_y: 240,
-    radius: 192,
-    start_angle: -34,
-    end_angle: 34,
-    line_width: 4,
+    radius: 204,
+    start_angle: -38,
+    end_angle: 38,
+    line_width: 6,
   },
   HYBRID_CHARGE: {
     center_x: 240,
     center_y: 240,
-    radius: 192,
-    start_angle: 214,
-    end_angle: 146,
-    line_width: 4,
+    radius: 204,
+    start_angle: 218,
+    end_angle: 142,
+    line_width: 6,
   },
 }
 
+// Pre-rendered digit font arrays for firmware-bound TEXT_IMG widgets
 function makeDigitArray(prefix) {
   return [
     `${prefix}/0.png`,
@@ -61,23 +62,34 @@ function makeDigitArray(prefix) {
 }
 
 export const FONTS = {
-  TEMP: {
-    digits: makeDigitArray('digits_temp'),
-    minus: 'digits_temp/minus.png',
-    degC: 'digits_temp/deg_c.png',
-    degF: 'digits_temp/deg_f.png',
-    dash: 'digits_temp/dash.png',
+  MD: {
+    digits: makeDigitArray('digits_md'),
+    minus: 'digits_md/minus.png',
+    deg: 'digits_md/deg.png',
+    dash: 'digits_md/dash.png',
   },
-  MINMAX: {
-    digits: makeDigitArray('digits_minmax'),
-    minus: 'digits_minmax/minus.png',
-    deg: 'digits_minmax/deg.png',
-    dash: 'digits_minmax/dash.png',
+  SM: {
+    digits: makeDigitArray('digits_sm'),
+    minus: 'digits_sm/minus.png',
+    deg: 'digits_sm/deg.png',
+    colon: 'digits_sm/colon.png',
+    dash: 'digits_sm/dash.png',
+    dashTime: 'digits_sm/dash_time.png',
   },
-  SUN: {
-    digits: makeDigitArray('digits_sun'),
-    colon: 'digits_sun/colon.png',
-    dashTime: 'digits_sun/dash_time.png',
+  SM_HI: {
+    digits: makeDigitArray('digits_sm_hi'),
+    minus: 'digits_sm_hi/minus.png',
+    deg: 'digits_sm_hi/deg.png',
+    colon: 'digits_sm_hi/colon.png',
+    dash: 'digits_sm_hi/dash.png',
+    dashTime: 'digits_sm_hi/dash_time.png',
+  },
+  DIST: {
+    digits: makeDigitArray('digits_dist'),
+    dot: 'digits_dist/dot.png',
+    km: 'digits_dist/km.png',
+    mi: 'digits_dist/mi.png',
+    dash: 'digits_dist/dash.png',
   },
 }
 
@@ -95,55 +107,53 @@ export const ICONS = {
 }
 
 export const LAYOUT = {
-  // Stress numeric readout sits right beside the curved '[pulse+] STRESS' baked in bg.png
-  STRESS_VALUE: { x: 268, y: 58, w: 48, h: 24 },
+  STRESS_LABEL: { x: 170, y: 46, w: 140, h: 18 },
+  STRESS_VALUE: { x: 180, y: 63, w: 120, h: 28 },
 
-  // Upper-Left: Temperature + Min/Max
-  TEMP_ICON: { x: 99, y: 100, w: 14, h: 18 },
-  TEMP_CUR: { x: 118, y: 101, w: 72, h: 17 },
-  TEMP_MIN_ICON: { x: 84, y: 132, w: 9, h: 9 },
-  TEMP_MIN_VAL: { x: 95, y: 128, w: 28, h: 15 },
-  TEMP_MAX_ICON: { x: 123, y: 132, w: 9, h: 9 },
-  TEMP_MAX_VAL: { x: 134, y: 128, w: 34, h: 15 },
+  TEMP_ICON: { x: 78, y: 111, w: 18, h: 18 },
+  TEMP_CUR: { x: 102, y: 107, w: 96, h: 26 },
+  TEMP_MIN_ICON: { x: 78, y: 142, w: 10, h: 14 },
+  TEMP_MIN_VAL: { x: 91, y: 139, w: 40, h: 19 },
+  TEMP_SLASH: { x: 129, y: 137, w: 12, h: 22 },
+  TEMP_MAX_ICON: { x: 141, y: 142, w: 10, h: 14 },
+  TEMP_MAX_VAL: { x: 154, y: 139, w: 46, h: 19 },
 
-  // Upper-Right: Sunrise & Sunset (time RIGHT-aligned on left, amber icon on right)
-  SUNRISE_VAL: { x: 276, y: 102, w: 66, h: 16 },
-  SUNRISE_ICON: { x: 346, y: 101, w: 19, h: 16 },
-  SUNSET_VAL: { x: 308, y: 129, w: 66, h: 16 },
-  SUNSET_ICON: { x: 378, y: 128, w: 19, h: 16 },
+  SUNRISE_ICON: { x: 284, y: 111, w: 20, h: 18 },
+  SUNRISE_VAL: { x: 310, y: 110, w: 94, h: 19 },
+  SUNSET_ICON: { x: 284, y: 140, w: 20, h: 18 },
+  SUNSET_VAL: { x: 310, y: 139, w: 94, h: 19 },
 
-  // Central Date (no calendar icon, no extra text) + Tall Condensed Clock HH:MM + SS
-  DATE: { x: 110, y: 158, w: 260, h: 24 },
-  CLOCK_CENTER_X: 238,
-  CLOCK_Y: 203,
+  DATE: { x: 110, y: 180, w: 260, h: 26 },
+  CLOCK_Y: 212,
   CLOCK_GAP: 4,
-  SEC_Y: 250,
-  SEC_GAP: 12,
+  SEC_Y: 260,
+  SEC_GAP: 10,
 
-  // Lower-Left: Daily Distance & Steps (staggered inward along rim)
-  DIST_ICON: { x: 86, y: 320, w: 16, h: 15 },
-  DIST_VAL: { x: 106, y: 316, w: 114, h: 22 },
-  STEPS_ICON: { x: 104, y: 347, w: 16, h: 14 },
-  STEPS_VAL: { x: 125, y: 343, w: 100, h: 22 },
+  DIST_ICON: { x: 76, y: 322, w: 18, h: 18 },
+  DIST_VAL: { x: 100, y: 321, w: 126, h: 20 },
+  STEPS_ICON: { x: 76, y: 351, w: 18, h: 18 },
+  STEPS_VAL: { x: 100, y: 347, w: 126, h: 26 },
 
-  // Lower-Right: Heart Rate & Battery (text RIGHT-aligned on left, icon on right)
-  HR_VAL: { x: 271, y: 316, w: 100, h: 22 },
-  HR_ICON: { x: 377, y: 321, w: 16, h: 14 },
-  BATT_VAL: { x: 276, y: 343, w: 76, h: 22 },
-  BATT_ICON: { x: 358, y: 347, w: 11, h: 16 },
+  HR_ICON: { x: 284, y: 322, w: 18, h: 18 },
+  HR_VAL: { x: 308, y: 318, w: 110, h: 26 },
+  BATT_ICON: { x: 284, y: 351, w: 18, h: 18 },
+  BATT_VAL: { x: 308, y: 347, w: 100, h: 26 },
+
+  HYBRID_VALUE: { x: 180, y: 385, w: 120, h: 26 },
+  HYBRID_LABEL: { x: 150, y: 413, w: 180, h: 18 },
 }
 
-// Clickable hotzones (non-overlapping, matched to exact element locations)
+// Clickable hotzones (non-overlapping, generously sized for outdoor glove/finger taps)
 export const HITBOXES = {
-  STRESS: { x: 145, y: 38, w: 190, h: 50 },
-  WEATHER: { x: 74, y: 92, w: 120, h: 60 },
-  SUN: { x: 280, y: 92, w: 130, h: 60 },
-  DATE: { x: 140, y: 154, w: 200, h: 32 },
-  CLOCK: { x: 110, y: 198, w: 295, h: 86 },
-  ACTIVITY: { x: 76, y: 310, w: 148, h: 62 },
-  HEART_RATE: { x: 276, y: 310, w: 124, h: 30 },
-  BATTERY: { x: 276, y: 342, w: 104, h: 30 },
-  HYBRID_CHARGE: { x: 135, y: 392, w: 210, h: 52 },
+  STRESS: { x: 155, y: 24, w: 170, h: 68 },
+  WEATHER: { x: 64, y: 98, w: 150, h: 72 },
+  SUN: { x: 268, y: 98, w: 148, h: 72 },
+  DATE: { x: 120, y: 176, w: 240, h: 32 },
+  CLOCK: { x: 88, y: 210, w: 304, h: 92 },
+  ACTIVITY: { x: 64, y: 312, w: 162, h: 70 },
+  HEART_RATE: { x: 268, y: 312, w: 148, h: 34 },
+  BATTERY: { x: 268, y: 347, w: 148, h: 36 },
+  HYBRID_CHARGE: { x: 150, y: 384, w: 180, h: 74 },
 }
 
 export const LOCALE_DATES = {
@@ -157,7 +167,7 @@ export const LOCALE_DATES = {
   },
   es: {
     days: ['LUN', 'MAR', 'MIÉ', 'JUE', 'VIE', 'SÁB', 'DOM'],
-    months: ['ENE', 'FEB', 'MAR', 'ABR', 'MAY', 'JUN', 'JUL', 'AGO', 'SET', 'OCT', 'NOV', 'DIC'],
+    months: ['ENE', 'FEB', 'MAR', 'ABR', 'MAY', 'JUN', 'JUL', 'AGO', 'SEP', 'OCT', 'NOV', 'DIC'],
   },
   fr: {
     days: ['LUN', 'MAR', 'MER', 'JEU', 'VEN', 'SAM', 'DIM'],

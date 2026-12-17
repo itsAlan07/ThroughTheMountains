@@ -3,23 +3,22 @@
  *
  * Sensors connected via @zos/sensor:
  *   - Time       : HH:MM, SS (active screen only), localized compact date (no extra text/icons)
- *   - Stress     : current stress score (0..100) + top silver-white progress arc
+ *   - Stress     : current stress score (0..100) + top progress arc
  *   - HeartRate  : last & live BPM (continuous listener paused on screen-off to save battery)
- *   - Step       : daily step count (clean integer, e.g. 2840)
- *   - Distance   : daily distance (meters -> uppercase KM or MI according to watch unit setting)
- *   - Battery    : battery percentage + low-battery red-orange icon switch (<= 20%)
+ *   - Step       : daily step count with thousands separator
+ *   - Battery    : battery percentage + low-battery accent icon switch (<= 20%)
  *
  * Firmware-bound watchface data_type widgets (bound in watchface/index.js):
+ *   - DISTANCE                                     : daily distance (auto km/mi + decimal dot via firmware)
  *   - WEATHER_CURRENT / WEATHER_LOW / WEATHER_HIGH : real-time synced temp + daily min/max
  *   - SUN_RISE / SUN_SET                           : daily sunrise & sunset times (HH:MM)
- *   - BIO_CHARGE (fallback READINESS)              : bottom Hybrid Charge progress arc (0..100)
+ *   - BIO_CHARGE (fallback READINESS)              : Hybrid Charge / BioCharge 0..100 + bottom arc
  */
 
 import {
   PROP,
   sensorsApi,
   getLocaleKey,
-  isImperialDistance,
   startInterval,
   stopInterval,
 } from './zos-compat'
@@ -32,6 +31,11 @@ function pad2(n) {
   return v < 10 ? `0${v}` : `${v}`
 }
 
+function formatThousands(val) {
+  const s = String(Math.round(val))
+  return s.replace(/\B(?=(\d{3})+(?!\d))/g, ',')
+}
+
 function clamp(val, min, max) {
   return Math.max(min, Math.min(max, val))
 }
@@ -42,13 +46,11 @@ export function createSensorController(widgets) {
     stressSensor: null,
     hrSensor: null,
     stepSensor: null,
-    distanceSensor: null,
     batterySensor: null,
     secTimer: null,
     isLiveHrAttached: false,
     lastMinuteKey: '',
     lastSecStr: '',
-    secStartX: 358,
     callbacks: {},
   }
 
@@ -62,6 +64,7 @@ export function createSensorController(widgets) {
   function formatDateString(timeSensor) {
     const locale = LOCALE_DATES[getLocaleKey()] || LOCALE_DATES.it
     try {
+      // Time.getDay(): 1 = Monday .. 7 = Sunday
       const dowIdx = clamp((timeSensor.getDay() || 1) - 1, 0, 6)
       const dayNum = timeSensor.getDate() || 1
       const monthIdx = clamp((timeSensor.getMonth() || 1) - 1, 0, 11)
@@ -132,6 +135,7 @@ export function createSensorController(widgets) {
         minStr[1],
       ]
 
+      // Calculate exact optical width for Normal HH:MM + SS
       const visibleChars = chars.filter((c) => c !== null)
       let hhmmW = 0
       for (let i = 0; i < visibleChars.length; i++) {
@@ -139,15 +143,22 @@ export function createSensorController(widgets) {
       }
       hhmmW += LAYOUT.CLOCK_GAP * Math.max(0, visibleChars.length - 1)
 
-      // Center HH:MM cleanly at CLOCK_CENTER_X (238), matching exact reference alignment
-      const normalStartX = Math.round(LAYOUT.CLOCK_CENTER_X - hhmmW / 2)
+      const secW =
+        (GLYPH_METRICS.seconds[secStr[0]] ? GLYPH_METRICS.seconds[secStr[0]].w : 17) +
+        (GLYPH_METRICS.seconds[secStr[1]] ? GLYPH_METRICS.seconds[secStr[1]].w : 17) +
+        1
+
+      const normalStartX = Math.round((SCREEN.W - (hhmmW + LAYOUT.SEC_GAP + secW)) / 2)
       const afterHhmmX = renderClockSprites(widgets.clockNormal, GLYPH_METRICS.clock, chars, normalStartX)
+
+      // Position seconds container right beside HH:MM
       state.secStartX = afterHhmmX - LAYOUT.CLOCK_GAP + LAYOUT.SEC_GAP
 
-      // Center AOD HH:MM cleanly at screen center (240)
+      // Center AOD HH:MM cleanly without seconds
       const aodStartX = Math.round((SCREEN.W - hhmmW) / 2)
       renderClockSprites(widgets.clockAod, GLYPH_METRICS.clockAod, chars, aodStartX)
 
+      // Update Date (Normal & AOD) — no calendar icon, no extra text
       const dateStr = formatDateString(ts)
       if (widgets.dateNormal) widgets.dateNormal.setProperty(PROP.TEXT, dateStr)
       if (widgets.dateAod) widgets.dateAod.setProperty(PROP.TEXT, dateStr)
@@ -155,7 +166,7 @@ export function createSensorController(widgets) {
 
     if (force || secStr !== state.lastSecStr) {
       state.lastSecStr = secStr
-      let sx = state.secStartX
+      let sx = state.secStartX || 336
       for (let i = 0; i < 2; i++) {
         const sw = widgets.secNormal && widgets.secNormal[i]
         const sm = GLYPH_METRICS.seconds[secStr[i]]
@@ -190,6 +201,7 @@ export function createSensorController(widgets) {
       widgets.stressText.setProperty(PROP.TEXT, valid ? String(Math.round(val)) : '--')
     }
     if (widgets.stressArc) {
+      // Always pass full geometry object when updating ARC_PROGRESS on Zepp OS
       widgets.stressArc.setProperty(PROP.MORE, {
         center_x: ARCS.STRESS.center_x,
         center_y: ARCS.STRESS.center_y,
@@ -197,7 +209,7 @@ export function createSensorController(widgets) {
         start_angle: ARCS.STRESS.start_angle,
         end_angle: ARCS.STRESS.end_angle,
         line_width: ARCS.STRESS.line_width,
-        color: COLORS.ARC_FILL,
+        color: COLORS.ACCENT,
         level: valid ? clamp(Math.round(val), 0, 100) : 0,
       })
     }
@@ -220,7 +232,7 @@ export function createSensorController(widgets) {
 
     const valid = Number.isFinite(bpm) && bpm > 0 && bpm < 250
     if (widgets.hrText) {
-      widgets.hrText.setProperty(PROP.TEXT, valid ? `${Math.round(bpm)} BPM` : '-- BPM')
+      widgets.hrText.setProperty(PROP.TEXT, valid ? `${Math.round(bpm)} bpm` : '-- bpm')
     }
   }
 
@@ -229,36 +241,12 @@ export function createSensorController(widgets) {
     try {
       if (state.stepSensor && typeof state.stepSensor.getCurrent === 'function') {
         const v = state.stepSensor.getCurrent()
-        if (Number.isFinite(v) && v >= 0) steps = Math.round(v)
+        if (Number.isFinite(v) && v >= 0) steps = v
       }
     } catch (_e) {}
 
     if (widgets.stepsText) {
-      widgets.stepsText.setProperty(PROP.TEXT, steps !== null ? String(steps) : '--')
-    }
-  }
-
-  function updateDistance() {
-    let meters = null
-    try {
-      if (state.distanceSensor && typeof state.distanceSensor.getCurrent === 'function') {
-        const v = state.distanceSensor.getCurrent()
-        if (Number.isFinite(v) && v >= 0) meters = v
-      }
-    } catch (_e) {}
-
-    const imperial = isImperialDistance()
-    const unit = imperial ? 'MI' : 'KM'
-    let label = `-- ${unit}`
-
-    if (meters !== null) {
-      const converted = imperial ? meters / 1609.344 : meters / 1000.0
-      const formatted = converted >= 100 ? String(Math.round(converted)) : converted.toFixed(1)
-      label = `${formatted} ${unit}`
-    }
-
-    if (widgets.distanceText) {
-      widgets.distanceText.setProperty(PROP.TEXT, label)
+      widgets.stepsText.setProperty(PROP.TEXT, steps !== null ? formatThousands(steps) : '--')
     }
   }
 
@@ -326,7 +314,6 @@ export function createSensorController(widgets) {
     updateStress()
     updateHeartRate(false)
     updateSteps()
-    updateDistance()
     updateBattery()
   }
 
@@ -335,7 +322,6 @@ export function createSensorController(widgets) {
     state.stressSensor = safeNew(sensorsApi.Stress)
     state.hrSensor = safeNew(sensorsApi.HeartRate)
     state.stepSensor = safeNew(sensorsApi.Step)
-    state.distanceSensor = safeNew(sensorsApi.Distance)
     state.batterySensor = safeNew(sensorsApi.Battery)
 
     state.callbacks.onPerMinute = () => updateTime(true)
@@ -343,7 +329,6 @@ export function createSensorController(widgets) {
     state.callbacks.onHrLast = () => updateHeartRate(false)
     state.callbacks.onHrCurrent = () => updateHeartRate(true)
     state.callbacks.onStep = () => updateSteps()
-    state.callbacks.onDistance = () => updateDistance()
     state.callbacks.onBattery = () => updateBattery()
 
     try {
@@ -358,9 +343,6 @@ export function createSensorController(widgets) {
       }
       if (state.stepSensor && typeof state.stepSensor.onChange === 'function') {
         state.stepSensor.onChange(state.callbacks.onStep)
-      }
-      if (state.distanceSensor && typeof state.distanceSensor.onChange === 'function') {
-        state.distanceSensor.onChange(state.callbacks.onDistance)
       }
       if (state.batterySensor && typeof state.batterySensor.onChange === 'function') {
         state.batterySensor.onChange(state.callbacks.onBattery)
@@ -394,9 +376,6 @@ export function createSensorController(widgets) {
       }
       if (state.stepSensor && typeof state.stepSensor.offChange === 'function') {
         state.stepSensor.offChange(state.callbacks.onStep)
-      }
-      if (state.distanceSensor && typeof state.distanceSensor.offChange === 'function') {
-        state.distanceSensor.offChange(state.callbacks.onDistance)
       }
       if (state.batterySensor && typeof state.batterySensor.offChange === 'function') {
         state.batterySensor.offChange(state.callbacks.onBattery)
