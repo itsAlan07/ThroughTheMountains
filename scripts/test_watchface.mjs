@@ -1,0 +1,300 @@
+#!/usr/bin/env node
+/**
+ * Offline runtime verification harness for ThroughTheMountains watchface.
+ * Stubs @zos/ui, @zos/sensor, @zos/router, hmSetting, and WatchFace to verify:
+ *   - Clean initialization, normal + AOD widget creation, and asset existence
+ *   - Graceful fallback rendering ('--', '-- km', '-- bpm', '--%') when sensors have no data yet
+ *   - Live sensor updates (Time, Stress, HeartRate, Step, Distance, Battery low/normal)
+ *   - Touch zone actions (IMG_CLICK targets & @zos/router native app launches)
+ *   - Full listener & timer cleanup in pause_call and onDestroy()
+ */
+
+import assert from 'node:assert/strict'
+import fs from 'node:fs'
+import path from 'node:path'
+import Module from 'node:module'
+
+const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..')
+const ASSET_ROOT = path.join(ROOT, 'assets', 'trex3pro-48mm')
+
+const createdWidgets = []
+const launchedApps = []
+const activeListeners = {
+  timePerMinute: 0,
+  stress: 0,
+  hrLast: 0,
+  hrCurrent: 0,
+  step: 0,
+  distance: 0,
+  battery: 0,
+}
+
+const mockState = {
+  hour: 10,
+  minute: 9,
+  second: 36,
+  day: 4, // Thursday -> GIO
+  date: 17,
+  month: 12, // December -> DIC
+  stress: 0,
+  hrLast: 0,
+  hrCurrent: 0,
+  steps: null,
+  distance: null,
+  battery: null,
+}
+
+function makeWidgetMock(type, opts = {}) {
+  const w = {
+    widgetType: type,
+    props: { ...opts },
+    listeners: {},
+    setProperty(propKey, val) {
+      if (propKey === 'MORE' && typeof val === 'object') {
+        Object.assign(this.props, val)
+      } else {
+        this.props[propKey] = val
+      }
+    },
+    addEventListener(ev, fn) {
+      this.listeners[ev] = fn
+    },
+  }
+  createdWidgets.push(w)
+  return w
+}
+
+const zosUiMock = {
+  createWidget: makeWidgetMock,
+  widget: {
+    IMG: 'IMG',
+    TEXT: 'TEXT',
+    TEXT_IMG: 'TEXT_IMG',
+    ARC_PROGRESS: 'ARC_PROGRESS',
+    IMG_CLICK: 'IMG_CLICK',
+    WIDGET_DELEGATE: 'WIDGET_DELEGATE',
+  },
+  prop: { MORE: 'MORE', TEXT: 'TEXT', VISIBLE: 'VISIBLE' },
+  align: { LEFT: 1, RIGHT: 2, CENTER_H: 3, CENTER_V: 4 },
+  text_style: { NONE: 0, ELLIPSIS: 1 },
+  event: { CLICK_UP: 'CLICK_UP', CLICK_DOWN: 'CLICK_DOWN' },
+  show_level: { ONLY_NORMAL: 1, ONLY_AOD: 2, ONLY_EDIT: 4 },
+  data_type: {
+    STRESS: 101,
+    WEATHER_CURRENT: 102,
+    WEATHER_LOW: 103,
+    WEATHER_HIGH: 104,
+    SUN_RISE: 105,
+    SUN_SET: 106,
+    STEP: 107,
+    DISTANCE: 108,
+    HEART: 109,
+    BATTERY: 110,
+    BIO_CHARGE: 111,
+    READINESS: 112,
+    ALARM_CLOCK: 113,
+  },
+}
+
+const zosSensorMock = {
+  Time: class {
+    getHourFormat() { return 1 }
+    getFormatHour() { return mockState.hour }
+    getHours() { return mockState.hour }
+    getMinutes() { return mockState.minute }
+    getSeconds() { return mockState.second }
+    getDay() { return mockState.day }
+    getDate() { return mockState.date }
+    getMonth() { return mockState.month }
+    onPerMinute() { activeListeners.timePerMinute++ }
+    offPerMinute() { activeListeners.timePerMinute-- }
+  },
+  Stress: class {
+    getCurrent() { return { value: mockState.stress } }
+    onChange() { activeListeners.stress++ }
+    offChange() { activeListeners.stress-- }
+  },
+  HeartRate: class {
+    getLast() { return mockState.hrLast }
+    getCurrent() { return mockState.hrCurrent }
+    onLastChange() { activeListeners.hrLast++ }
+    offLastChange() { activeListeners.hrLast-- }
+    onCurrentChange() { activeListeners.hrCurrent++ }
+    offCurrentChange() { activeListeners.hrCurrent-- }
+  },
+  Step: class {
+    getCurrent() { return mockState.steps }
+    onChange() { activeListeners.step++ }
+    offChange() { activeListeners.step-- }
+  },
+  Distance: class {
+    getCurrent() { return mockState.distance }
+    onChange() { activeListeners.distance++ }
+    offChange() { activeListeners.distance-- }
+  },
+  Battery: class {
+    getCurrent() { return mockState.battery }
+    onChange() { activeListeners.battery++ }
+    offChange() { activeListeners.battery-- }
+  },
+}
+
+const zosRouterMock = {
+  SYSTEM_APP_CALENDAR: 9001,
+  SYSTEM_APP_SETTING: 9002,
+  checkSystemApp: () => true,
+  launchApp: (opt) => launchedApps.push(opt),
+}
+
+globalThis.hmSetting = {
+  getLanguage: () => 10, // it-IT
+  getDistanceUnit: () => 0, // km
+}
+
+let activeTimers = 0
+globalThis.timer = {
+  createTimer: () => { activeTimers++; return activeTimers },
+  stopTimer: () => { activeTimers-- },
+}
+
+let watchfaceConfig = null
+globalThis.WatchFace = (cfg) => { watchfaceConfig = cfg }
+
+// Intercept @zos/* imports via Module.registerHooks (Node 22)
+Module.registerHooks({
+  resolve(specifier, context, nextResolve) {
+    if (specifier.startsWith('@zos/')) {
+      return { url: `zos-mock:///${specifier.slice(5)}`, shortCircuit: true }
+    }
+    if (specifier.startsWith('./') && !specifier.endsWith('.js')) {
+      return nextResolve(`${specifier}.js`, context)
+    }
+    return nextResolve(specifier, context)
+  },
+  load(url, context, nextLoad) {
+    if (url === 'zos-mock:///ui') {
+      return {
+        format: 'module',
+        shortCircuit: true,
+        source: `
+          const m = globalThis.__ZOS_MOCKS__.ui;
+          export const createWidget = m.createWidget;
+          export const widget = m.widget;
+          export const prop = m.prop;
+          export const align = m.align;
+          export const text_style = m.text_style;
+          export const event = m.event;
+          export const show_level = m.show_level;
+          export const data_type = m.data_type;
+        `,
+      }
+    }
+    if (url === 'zos-mock:///sensor') {
+      return {
+        format: 'module',
+        shortCircuit: true,
+        source: `
+          const m = globalThis.__ZOS_MOCKS__.sensor;
+          export const Time = m.Time;
+          export const Stress = m.Stress;
+          export const HeartRate = m.HeartRate;
+          export const Step = m.Step;
+          export const Distance = m.Distance;
+          export const Battery = m.Battery;
+        `,
+      }
+    }
+    if (url === 'zos-mock:///router') {
+      return {
+        format: 'module',
+        shortCircuit: true,
+        source: `
+          const m = globalThis.__ZOS_MOCKS__.router;
+          export const SYSTEM_APP_CALENDAR = m.SYSTEM_APP_CALENDAR;
+          export const SYSTEM_APP_SETTING = m.SYSTEM_APP_SETTING;
+          export const checkSystemApp = m.checkSystemApp;
+          export const launchApp = m.launchApp;
+        `,
+      }
+    }
+    return nextLoad(url, context)
+  },
+})
+
+globalThis.__ZOS_MOCKS__ = { ui: zosUiMock, sensor: zosSensorMock, router: zosRouterMock }
+
+await import(path.join(ROOT, 'watchface', 'index.js'))
+assert.ok(watchfaceConfig, 'WatchFace() must be registered')
+
+// 1. First-boot fallback state (no sensor values yet)
+watchfaceConfig.onInit()
+watchfaceConfig.build()
+
+const textValues = () => createdWidgets.filter((w) => w.widgetType === 'TEXT').map((w) => w.props.TEXT ?? w.props.text)
+assert.ok(textValues().includes('GIO 17 DIC'), 'Localized Italian date should render without extra text')
+assert.ok(textValues().includes('--'), 'Stress & steps should gracefully fallback to --')
+assert.ok(textValues().includes('-- km'), 'Distance should gracefully fallback to -- km')
+assert.ok(textValues().includes('-- bpm'), 'Heart rate should gracefully fallback to -- bpm')
+assert.ok(textValues().includes('--%'), 'Battery should gracefully fallback to --%')
+
+// 2. Verify every referenced PNG asset exists on disk
+const assetPaths = new Set()
+for (const w of createdWidgets) {
+  for (const key of ['src', 'negative_image', 'dot_image', 'invalid_image', 'unit_en', 'unit_sc', 'unit_tc']) {
+    if (w.props[key]) assetPaths.add(w.props[key])
+  }
+  if (Array.isArray(w.props.font_array)) {
+    for (const p of w.props.font_array) assetPaths.add(p)
+  }
+}
+for (const rel of assetPaths) {
+  const full = path.join(ASSET_ROOT, rel)
+  assert.ok(fs.existsSync(full), `Missing asset referenced by watchface: ${rel}`)
+}
+
+// 3. Simulate live sensor updates via WIDGET_DELEGATE resume_call
+const delegate = createdWidgets.find((w) => w.widgetType === 'WIDGET_DELEGATE')
+assert.ok(delegate, 'WIDGET_DELEGATE must be registered')
+
+mockState.stress = 32
+mockState.hrLast = 64
+mockState.steps = 8940
+mockState.distance = 6820
+mockState.battery = 18 // low battery test
+delegate.props.resume_call()
+
+const liveTexts = textValues()
+assert.ok(liveTexts.includes('32'), 'Stress should update to 32')
+assert.ok(liveTexts.includes('64 bpm'), 'Heart rate should update to 64 bpm')
+assert.ok(liveTexts.includes('8,940'), 'Steps should format as 8,940')
+assert.ok(liveTexts.includes('6.8 km'), 'Distance should format as 6.8 km')
+assert.ok(liveTexts.includes('18%'), 'Battery should update to 18%')
+
+// 4. Verify interactive touch zones
+const imgClicks = createdWidgets.filter((w) => w.widgetType === 'IMG_CLICK')
+assert.ok(imgClicks.length >= 7, `Expected >= 7 native IMG_CLICK touch zones, found ${imgClicks.length}`)
+
+const routerClickWidgets = createdWidgets.filter((w) => typeof w.listeners.CLICK_UP === 'function')
+assert.equal(routerClickWidgets.length, 2, 'Expected 2 router click zones (Calendar + Settings)')
+for (const rw of routerClickWidgets) rw.listeners.CLICK_UP()
+assert.deepEqual(
+  launchedApps.map((a) => a.appId),
+  [9001, 9002],
+  'Router click zones should launch Calendar and Settings native apps'
+)
+
+// 5. Verify pause_call stops seconds timer and live HR listener
+delegate.props.pause_call()
+assert.equal(activeTimers, 0, 'Seconds timer must stop on pause_call')
+assert.equal(activeListeners.hrCurrent, 0, 'Live HR listener must stop on pause_call')
+
+// 6. Verify onDestroy cleans up ALL sensor listeners
+watchfaceConfig.onDestroy()
+for (const [k, count] of Object.entries(activeListeners)) {
+  assert.equal(count, 0, `Sensor listener leak detected for ${k}: ${count}`)
+}
+assert.equal(activeTimers, 0, 'Timer leak detected after onDestroy')
+
+console.log(
+  `ALL WATCHFACE RUNTIME CHECKS PASSED (${createdWidgets.length} widgets, ${assetPaths.size} verified assets, ${imgClicks.length + routerClickWidgets.length} interactive touch zones, 0 leaks)`
+)

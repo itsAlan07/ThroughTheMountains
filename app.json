@@ -1,0 +1,72 @@
+{
+  "configVersion": "v3",
+  "app": {
+    "appId": 1078421,
+    "appName": "ThroughTheMountains",
+    "appType": "watchface",
+    "version": {
+      "code": 1,
+      "name": "0.1.0"
+    },
+    "icon": "icon.png",
+    "vender": "itsAlan07",
+    "description": "Minimal black topographic watchface (@isoipse_minimal_nero) for Amazfit T-Rex 3 Pro 48mm with live biometrics, weather, sun times, Stress and Hybrid Charge arcs."
+  },
+  "permissions": [
+    "data:user.hd.heart_rate",
+    "data:user.hd.step",
+    "data:user.hd.stress",
+    "data:user.hd.calorie",
+    "data:user.hd.pai"
+  ],
+  "runtime": {
+    "apiVersion": {
+      "compatible": "3.0.0",
+      "target": "4.2.0",
+      "minVersion": "3.0.0"
+    },
+    "type": 2
+  },
+  "targets": {
+    "trex3pro-48mm": {
+      "module": {
+        "watchface": {
+          "path": "watchface/index",
+          "main": 1,
+          "editable": 0,
+          "lockscreen": 1
+        }
+      },
+      "platforms": [
+        {
+          "name": "T-Rex 3 Pro 48mm CN",
+          "deviceSource": 10551552
+        },
+        {
+          "name": "T-Rex 3 Pro 48mm Global",
+          "deviceSource": 10551553
+        },
+        {
+          "name": "T-Rex 3 Pro 48mm Global Alt",
+          "deviceSource": 10551555
+        }
+      ],
+      "designWidth": 480
+    }
+  },
+  "i18n": {
+    "en-US": {
+      "appName": "ThroughTheMountains"
+    },
+    "it-IT": {
+      "appName": "ThroughTheMountains"
+    },
+    "zh-CN": {
+      "appName": "ThroughTheMountains"
+    },
+    "zh-TW": {
+      "appName": "ThroughTheMountains"
+    }
+  },
+  "defaultLanguage": "it-IT"
+}

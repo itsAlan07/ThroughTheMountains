@@ -1,0 +1,427 @@
+/**
+ * Real T-Rex 3 Pro (Zepp OS 5.0 / API_LEVEL 4.2) sensor manager & graceful fallback layer.
+ *
+ * Sensors connected via @zos/sensor:
+ *   - Time       : HH:MM, SS (active screen only), localized compact date (no extra text/icons)
+ *   - Stress     : current stress score (0..100) + top progress arc
+ *   - HeartRate  : last & live BPM (continuous listener paused on screen-off to save battery)
+ *   - Step       : daily step count with thousands separator
+ *   - Distance   : daily distance (meters -> km or mi according to watch unit setting)
+ *   - Battery    : battery percentage + low-battery accent icon switch (<= 20%)
+ *
+ * Firmware-bound watchface data_type widgets (bound in watchface/index.js):
+ *   - WEATHER_CURRENT / WEATHER_LOW / WEATHER_HIGH : real-time synced temp + daily min/max
+ *   - SUN_RISE / SUN_SET                           : daily sunrise & sunset times (HH:MM)
+ *   - BIO_CHARGE (fallback READINESS)              : Hybrid Charge / BioCharge 0..100 + bottom arc
+ */
+
+import {
+  PROP,
+  sensorsApi,
+  getLocaleKey,
+  isImperialDistance,
+  startInterval,
+  stopInterval,
+} from './zos-compat'
+import { ARCS, COLORS, ICONS, LAYOUT, LOCALE_DATES, SCREEN } from './theme'
+import { GLYPH_METRICS } from './metrics.generated'
+
+function pad2(n) {
+  const v = Number(n)
+  if (!Number.isFinite(v)) return '00'
+  return v < 10 ? `0${v}` : `${v}`
+}
+
+function formatThousands(val) {
+  const s = String(Math.round(val))
+  return s.replace(/\B(?=(\d{3})+(?!\d))/g, ',')
+}
+
+function clamp(val, min, max) {
+  return Math.max(min, Math.min(max, val))
+}
+
+export function createSensorController(widgets) {
+  const state = {
+    timeSensor: null,
+    stressSensor: null,
+    hrSensor: null,
+    stepSensor: null,
+    distanceSensor: null,
+    batterySensor: null,
+    secTimer: null,
+    isLiveHrAttached: false,
+    lastMinuteKey: '',
+    lastSecStr: '',
+    callbacks: {},
+  }
+
+  function safeNew(Ctor) {
+    try {
+      if (typeof Ctor === 'function') return new Ctor()
+    } catch (_e) {}
+    return null
+  }
+
+  function formatDateString(timeSensor) {
+    const locale = LOCALE_DATES[getLocaleKey()] || LOCALE_DATES.it
+    try {
+      // Time.getDay(): 1 = Monday .. 7 = Sunday
+      const dowIdx = clamp((timeSensor.getDay() || 1) - 1, 0, 6)
+      const dayNum = timeSensor.getDate() || 1
+      const monthIdx = clamp((timeSensor.getMonth() || 1) - 1, 0, 11)
+      return `${locale.days[dowIdx]} ${dayNum} ${locale.months[monthIdx]}`
+    } catch (_e) {
+      return '-- ---'
+    }
+  }
+
+  function renderClockSprites(digitWidgets, gset, timeChars, startX) {
+    let curX = startX
+    for (let i = 0; i < digitWidgets.length; i++) {
+      const ch = timeChars[i]
+      const w = digitWidgets[i]
+      if (!w) continue
+      if (ch === null || ch === undefined || !gset[ch]) {
+        w.setProperty(PROP.VISIBLE, false)
+        continue
+      }
+      const m = gset[ch]
+      w.setProperty(PROP.MORE, {
+        x: curX,
+        y: LAYOUT.CLOCK_Y,
+        w: m.w,
+        h: m.h,
+        src: m.src,
+        visible: true,
+      })
+      curX += m.w + LAYOUT.CLOCK_GAP
+    }
+    return curX
+  }
+
+  function updateTime(force = false) {
+    const ts = state.timeSensor
+    if (!ts) return
+
+    let is12h = false
+    let rawHour = 0
+    let mins = 0
+    let secs = 0
+    try {
+      is12h = typeof ts.getHourFormat === 'function' ? ts.getHourFormat() === 0 : false
+      rawHour =
+        typeof ts.getFormatHour === 'function'
+          ? ts.getFormatHour()
+          : typeof ts.getHours === 'function'
+          ? ts.getHours()
+          : 0
+      mins = typeof ts.getMinutes === 'function' ? ts.getMinutes() : 0
+      secs = typeof ts.getSeconds === 'function' ? ts.getSeconds() : 0
+    } catch (_e) {
+      return
+    }
+
+    const hourStr = is12h ? String(rawHour) : pad2(rawHour)
+    const minStr = pad2(mins)
+    const secStr = pad2(secs)
+    const minuteKey = `${hourStr}:${minStr}`
+
+    if (force || minuteKey !== state.lastMinuteKey) {
+      state.lastMinuteKey = minuteKey
+      const chars = [
+        hourStr.length === 2 ? hourStr[0] : null,
+        hourStr.length === 2 ? hourStr[1] : hourStr[0],
+        ':',
+        minStr[0],
+        minStr[1],
+      ]
+
+      // Calculate exact optical width for Normal HH:MM + SS
+      const visibleChars = chars.filter((c) => c !== null)
+      let hhmmW = 0
+      for (let i = 0; i < visibleChars.length; i++) {
+        hhmmW += (GLYPH_METRICS.clock[visibleChars[i]] && GLYPH_METRICS.clock[visibleChars[i]].w) || 0
+      }
+      hhmmW += LAYOUT.CLOCK_GAP * Math.max(0, visibleChars.length - 1)
+
+      const secW =
+        (GLYPH_METRICS.seconds[secStr[0]] ? GLYPH_METRICS.seconds[secStr[0]].w : 17) +
+        (GLYPH_METRICS.seconds[secStr[1]] ? GLYPH_METRICS.seconds[secStr[1]].w : 17) +
+        1
+
+      const normalStartX = Math.round((SCREEN.W - (hhmmW + LAYOUT.SEC_GAP + secW)) / 2)
+      const afterHhmmX = renderClockSprites(widgets.clockNormal, GLYPH_METRICS.clock, chars, normalStartX)
+
+      // Position seconds container right beside HH:MM
+      state.secStartX = afterHhmmX - LAYOUT.CLOCK_GAP + LAYOUT.SEC_GAP
+
+      // Center AOD HH:MM cleanly without seconds
+      const aodStartX = Math.round((SCREEN.W - hhmmW) / 2)
+      renderClockSprites(widgets.clockAod, GLYPH_METRICS.clockAod, chars, aodStartX)
+
+      // Update Date (Normal & AOD) — no calendar icon, no extra text
+      const dateStr = formatDateString(ts)
+      if (widgets.dateNormal) widgets.dateNormal.setProperty(PROP.TEXT, dateStr)
+      if (widgets.dateAod) widgets.dateAod.setProperty(PROP.TEXT, dateStr)
+    }
+
+    if (force || secStr !== state.lastSecStr) {
+      state.lastSecStr = secStr
+      let sx = state.secStartX || 336
+      for (let i = 0; i < 2; i++) {
+        const sw = widgets.secNormal && widgets.secNormal[i]
+        const sm = GLYPH_METRICS.seconds[secStr[i]]
+        if (sw && sm) {
+          sw.setProperty(PROP.MORE, {
+            x: sx,
+            y: LAYOUT.SEC_Y,
+            w: sm.w,
+            h: sm.h,
+            src: sm.src,
+            visible: true,
+          })
+          sx += sm.w + 1
+        }
+      }
+    }
+  }
+
+  function updateStress() {
+    let val = 0
+    try {
+      if (state.stressSensor && typeof state.stressSensor.getCurrent === 'function') {
+        const res = state.stressSensor.getCurrent()
+        val = res && typeof res.value === 'number' ? res.value : typeof res === 'number' ? res : 0
+      }
+    } catch (_e) {
+      val = 0
+    }
+
+    const valid = Number.isFinite(val) && val > 0 && val <= 100
+    if (widgets.stressText) {
+      widgets.stressText.setProperty(PROP.TEXT, valid ? String(Math.round(val)) : '--')
+    }
+    if (widgets.stressArc) {
+      // Always pass full geometry object when updating ARC_PROGRESS on Zepp OS
+      widgets.stressArc.setProperty(PROP.MORE, {
+        center_x: ARCS.STRESS.center_x,
+        center_y: ARCS.STRESS.center_y,
+        radius: ARCS.STRESS.radius,
+        start_angle: ARCS.STRESS.start_angle,
+        end_angle: ARCS.STRESS.end_angle,
+        line_width: ARCS.STRESS.line_width,
+        color: COLORS.ACCENT,
+        level: valid ? clamp(Math.round(val), 0, 100) : 0,
+      })
+    }
+  }
+
+  function updateHeartRate(useLive = false) {
+    let bpm = 0
+    try {
+      if (state.hrSensor) {
+        if (useLive && typeof state.hrSensor.getCurrent === 'function') {
+          bpm = state.hrSensor.getCurrent() || 0
+        }
+        if ((!bpm || bpm <= 0) && typeof state.hrSensor.getLast === 'function') {
+          bpm = state.hrSensor.getLast() || 0
+        }
+      }
+    } catch (_e) {
+      bpm = 0
+    }
+
+    const valid = Number.isFinite(bpm) && bpm > 0 && bpm < 250
+    if (widgets.hrText) {
+      widgets.hrText.setProperty(PROP.TEXT, valid ? `${Math.round(bpm)} bpm` : '-- bpm')
+    }
+  }
+
+  function updateSteps() {
+    let steps = null
+    try {
+      if (state.stepSensor && typeof state.stepSensor.getCurrent === 'function') {
+        const v = state.stepSensor.getCurrent()
+        if (Number.isFinite(v) && v >= 0) steps = v
+      }
+    } catch (_e) {}
+
+    if (widgets.stepsText) {
+      widgets.stepsText.setProperty(PROP.TEXT, steps !== null ? formatThousands(steps) : '--')
+    }
+  }
+
+  function updateDistance() {
+    let meters = null
+    try {
+      if (state.distanceSensor && typeof state.distanceSensor.getCurrent === 'function') {
+        const v = state.distanceSensor.getCurrent()
+        if (Number.isFinite(v) && v >= 0) meters = v
+      }
+    } catch (_e) {}
+
+    const imperial = isImperialDistance()
+    const unit = imperial ? 'mi' : 'km'
+    let label = `-- ${unit}`
+
+    if (meters !== null) {
+      const converted = imperial ? meters / 1609.344 : meters / 1000.0
+      const formatted = converted >= 100 ? String(Math.round(converted)) : converted.toFixed(1)
+      label = `${formatted} ${unit}`
+    }
+
+    if (widgets.distanceText) {
+      widgets.distanceText.setProperty(PROP.TEXT, label)
+    }
+  }
+
+  function updateBattery() {
+    let pct = null
+    try {
+      if (state.batterySensor && typeof state.batterySensor.getCurrent === 'function') {
+        const v = state.batterySensor.getCurrent()
+        if (Number.isFinite(v) && v >= 0 && v <= 100) pct = Math.round(v)
+      }
+    } catch (_e) {}
+
+    if (widgets.batteryText) {
+      widgets.batteryText.setProperty(PROP.TEXT, pct !== null ? `${pct}%` : '--%')
+    }
+    if (widgets.batteryIcon) {
+      const isLow = pct !== null && pct <= 20
+      widgets.batteryIcon.setProperty(PROP.MORE, {
+        x: LAYOUT.BATT_ICON.x,
+        y: LAYOUT.BATT_ICON.y,
+        w: LAYOUT.BATT_ICON.w,
+        h: LAYOUT.BATT_ICON.h,
+        src: isLow ? ICONS.BATTERY_LOW : ICONS.BATTERY,
+      })
+    }
+  }
+
+  function startActivePolling() {
+    if (!state.secTimer) {
+      state.secTimer = startInterval(1000, () => updateTime(false))
+    }
+    if (
+      state.hrSensor &&
+      !state.isLiveHrAttached &&
+      typeof state.hrSensor.onCurrentChange === 'function' &&
+      state.callbacks.onHrCurrent
+    ) {
+      try {
+        state.hrSensor.onCurrentChange(state.callbacks.onHrCurrent)
+        state.isLiveHrAttached = true
+      } catch (_e) {}
+    }
+  }
+
+  function stopActivePolling() {
+    if (state.secTimer) {
+      stopInterval(state.secTimer)
+      state.secTimer = null
+    }
+    if (
+      state.hrSensor &&
+      state.isLiveHrAttached &&
+      typeof state.hrSensor.offCurrentChange === 'function' &&
+      state.callbacks.onHrCurrent
+    ) {
+      try {
+        state.hrSensor.offCurrentChange(state.callbacks.onHrCurrent)
+      } catch (_e) {}
+      state.isLiveHrAttached = false
+    }
+  }
+
+  function refreshAll() {
+    updateTime(true)
+    updateStress()
+    updateHeartRate(false)
+    updateSteps()
+    updateDistance()
+    updateBattery()
+  }
+
+  function init() {
+    state.timeSensor = safeNew(sensorsApi.Time)
+    state.stressSensor = safeNew(sensorsApi.Stress)
+    state.hrSensor = safeNew(sensorsApi.HeartRate)
+    state.stepSensor = safeNew(sensorsApi.Step)
+    state.distanceSensor = safeNew(sensorsApi.Distance)
+    state.batterySensor = safeNew(sensorsApi.Battery)
+
+    state.callbacks.onPerMinute = () => updateTime(true)
+    state.callbacks.onStress = () => updateStress()
+    state.callbacks.onHrLast = () => updateHeartRate(false)
+    state.callbacks.onHrCurrent = () => updateHeartRate(true)
+    state.callbacks.onStep = () => updateSteps()
+    state.callbacks.onDistance = () => updateDistance()
+    state.callbacks.onBattery = () => updateBattery()
+
+    try {
+      if (state.timeSensor && typeof state.timeSensor.onPerMinute === 'function') {
+        state.timeSensor.onPerMinute(state.callbacks.onPerMinute)
+      }
+      if (state.stressSensor && typeof state.stressSensor.onChange === 'function') {
+        state.stressSensor.onChange(state.callbacks.onStress)
+      }
+      if (state.hrSensor && typeof state.hrSensor.onLastChange === 'function') {
+        state.hrSensor.onLastChange(state.callbacks.onHrLast)
+      }
+      if (state.stepSensor && typeof state.stepSensor.onChange === 'function') {
+        state.stepSensor.onChange(state.callbacks.onStep)
+      }
+      if (state.distanceSensor && typeof state.distanceSensor.onChange === 'function') {
+        state.distanceSensor.onChange(state.callbacks.onDistance)
+      }
+      if (state.batterySensor && typeof state.batterySensor.onChange === 'function') {
+        state.batterySensor.onChange(state.callbacks.onBattery)
+      }
+    } catch (_e) {}
+
+    refreshAll()
+    startActivePolling()
+  }
+
+  function onResume() {
+    refreshAll()
+    startActivePolling()
+  }
+
+  function onPause() {
+    stopActivePolling()
+  }
+
+  function destroy() {
+    stopActivePolling()
+    try {
+      if (state.timeSensor && typeof state.timeSensor.offPerMinute === 'function') {
+        state.timeSensor.offPerMinute(state.callbacks.onPerMinute)
+      }
+      if (state.stressSensor && typeof state.stressSensor.offChange === 'function') {
+        state.stressSensor.offChange(state.callbacks.onStress)
+      }
+      if (state.hrSensor && typeof state.hrSensor.offLastChange === 'function') {
+        state.hrSensor.offLastChange(state.callbacks.onHrLast)
+      }
+      if (state.stepSensor && typeof state.stepSensor.offChange === 'function') {
+        state.stepSensor.offChange(state.callbacks.onStep)
+      }
+      if (state.distanceSensor && typeof state.distanceSensor.offChange === 'function') {
+        state.distanceSensor.offChange(state.callbacks.onDistance)
+      }
+      if (state.batterySensor && typeof state.batterySensor.offChange === 'function') {
+        state.batterySensor.offChange(state.callbacks.onBattery)
+      }
+    } catch (_e) {}
+  }
+
+  return {
+    init,
+    onResume,
+    onPause,
+    destroy,
+  }
+}

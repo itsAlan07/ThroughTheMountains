@@ -1,0 +1,9 @@
+node_modules/
+.DS_Store
+*.log
+__pycache__/
+*.pyc
+.zeus/
+# Keep release artifacts in dist/ for direct QR installation (zpkd1://)
+dist/*.zip
+dist/tmp/

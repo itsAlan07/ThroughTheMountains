@@ -1,0 +1,173 @@
+/**
+ * Visual tokens, coordinates, and bitmap font maps for ThroughTheMountains v0.1.
+ * Style: @isoipse_minimal_nero
+ * Target: Amazfit T-Rex 3 Pro 48mm (480x480 circular AMOLED, designWidth: 480)
+ */
+
+export const SCREEN = {
+  W: 480,
+  H: 480,
+  CX: 240,
+  CY: 240,
+}
+
+// Neutral grays intentionally keep R === G === B to avoid RGB565 blue/green tinting on AMOLED.
+export const COLORS = {
+  BG: 0x050505,
+  BG_AOD: 0x000000,
+  ISOIPSE: 0x1e2022,
+  ACCENT: 0xe05a2b,
+  WHITE: 0xffffff,
+  LIGHT_GRAY: 0xd4d4d4,
+  MID_GRAY: 0x8e8e8e,
+  TRACK: 0x242424,
+  AOD_DATE: 0x9a9a9a,
+}
+
+// Arc geometry — Zepp OS ARC_PROGRESS uses clock orientation:
+// 0° = 12 o'clock, 90° = 3 o'clock, 180° = 6 o'clock, 270° = 9 o'clock.
+export const ARCS = {
+  STRESS: {
+    center_x: 240,
+    center_y: 240,
+    radius: 204,
+    start_angle: -38,
+    end_angle: 38,
+    line_width: 6,
+  },
+  HYBRID_CHARGE: {
+    center_x: 240,
+    center_y: 240,
+    radius: 204,
+    start_angle: 218,
+    end_angle: 142,
+    line_width: 6,
+  },
+}
+
+// Pre-rendered digit font arrays for firmware-bound TEXT_IMG widgets
+function makeDigitArray(prefix) {
+  return [
+    `${prefix}/0.png`,
+    `${prefix}/1.png`,
+    `${prefix}/2.png`,
+    `${prefix}/3.png`,
+    `${prefix}/4.png`,
+    `${prefix}/5.png`,
+    `${prefix}/6.png`,
+    `${prefix}/7.png`,
+    `${prefix}/8.png`,
+    `${prefix}/9.png`,
+  ]
+}
+
+export const FONTS = {
+  MD: {
+    digits: makeDigitArray('digits_md'),
+    minus: 'digits_md/minus.png',
+    deg: 'digits_md/deg.png',
+    dash: 'digits_md/dash.png',
+  },
+  SM: {
+    digits: makeDigitArray('digits_sm'),
+    minus: 'digits_sm/minus.png',
+    deg: 'digits_sm/deg.png',
+    colon: 'digits_sm/colon.png',
+    dash: 'digits_sm/dash.png',
+    dashTime: 'digits_sm/dash_time.png',
+  },
+  SM_HI: {
+    digits: makeDigitArray('digits_sm_hi'),
+    minus: 'digits_sm_hi/minus.png',
+    deg: 'digits_sm_hi/deg.png',
+    colon: 'digits_sm_hi/colon.png',
+    dash: 'digits_sm_hi/dash.png',
+    dashTime: 'digits_sm_hi/dash_time.png',
+  },
+}
+
+export const ICONS = {
+  THERMO: 'icons/thermo.png',
+  TEMP_MIN: 'icons/temp_min.png',
+  TEMP_MAX: 'icons/temp_max.png',
+  SUNRISE: 'icons/sunrise.png',
+  SUNSET: 'icons/sunset.png',
+  DISTANCE: 'icons/distance.png',
+  STEPS: 'icons/steps.png',
+  HEART: 'icons/heart.png',
+  BATTERY: 'icons/battery.png',
+  BATTERY_LOW: 'icons/battery_low.png',
+}
+
+export const LAYOUT = {
+  STRESS_LABEL: { x: 170, y: 46, w: 140, h: 18 },
+  STRESS_VALUE: { x: 180, y: 63, w: 120, h: 28 },
+
+  TEMP_ICON: { x: 78, y: 111, w: 18, h: 18 },
+  TEMP_CUR: { x: 102, y: 107, w: 96, h: 26 },
+  TEMP_MIN_ICON: { x: 78, y: 142, w: 10, h: 14 },
+  TEMP_MIN_VAL: { x: 91, y: 139, w: 40, h: 19 },
+  TEMP_SLASH: { x: 129, y: 137, w: 12, h: 22 },
+  TEMP_MAX_ICON: { x: 141, y: 142, w: 10, h: 14 },
+  TEMP_MAX_VAL: { x: 154, y: 139, w: 46, h: 19 },
+
+  SUNRISE_ICON: { x: 284, y: 111, w: 20, h: 18 },
+  SUNRISE_VAL: { x: 310, y: 110, w: 94, h: 19 },
+  SUNSET_ICON: { x: 284, y: 140, w: 20, h: 18 },
+  SUNSET_VAL: { x: 310, y: 139, w: 94, h: 19 },
+
+  DATE: { x: 110, y: 180, w: 260, h: 26 },
+  CLOCK_Y: 212,
+  CLOCK_GAP: 4,
+  SEC_Y: 260,
+  SEC_GAP: 10,
+
+  DIST_ICON: { x: 76, y: 322, w: 18, h: 18 },
+  DIST_VAL: { x: 100, y: 318, w: 126, h: 26 },
+  STEPS_ICON: { x: 76, y: 351, w: 18, h: 18 },
+  STEPS_VAL: { x: 100, y: 347, w: 126, h: 26 },
+
+  HR_ICON: { x: 284, y: 322, w: 18, h: 18 },
+  HR_VAL: { x: 308, y: 318, w: 110, h: 26 },
+  BATT_ICON: { x: 284, y: 351, w: 18, h: 18 },
+  BATT_VAL: { x: 308, y: 347, w: 100, h: 26 },
+
+  HYBRID_VALUE: { x: 180, y: 385, w: 120, h: 26 },
+  HYBRID_LABEL: { x: 150, y: 413, w: 180, h: 18 },
+}
+
+// Clickable hotzones (non-overlapping, generously sized for outdoor glove/finger taps)
+export const HITBOXES = {
+  STRESS: { x: 155, y: 24, w: 170, h: 68 },
+  WEATHER: { x: 64, y: 98, w: 150, h: 72 },
+  SUN: { x: 268, y: 98, w: 148, h: 72 },
+  DATE: { x: 120, y: 176, w: 240, h: 32 },
+  CLOCK: { x: 88, y: 210, w: 304, h: 92 },
+  ACTIVITY: { x: 64, y: 312, w: 162, h: 70 },
+  HEART_RATE: { x: 268, y: 312, w: 148, h: 34 },
+  BATTERY: { x: 268, y: 347, w: 148, h: 36 },
+  HYBRID_CHARGE: { x: 150, y: 384, w: 180, h: 74 },
+}
+
+export const LOCALE_DATES = {
+  it: {
+    days: ['LUN', 'MAR', 'MER', 'GIO', 'VEN', 'SAB', 'DOM'],
+    months: ['GEN', 'FEB', 'MAR', 'APR', 'MAG', 'GIU', 'LUG', 'AGO', 'SET', 'OTT', 'NOV', 'DIC'],
+  },
+  en: {
+    days: ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN'],
+    months: ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'],
+  },
+  es: {
+    days: ['LUN', 'MAR', 'MIÉ', 'JUE', 'VIE', 'SÁB', 'DOM'],
+    months: ['ENE', 'FEB', 'MAR', 'ABR', 'MAY', 'JUN', 'JUL', 'AGO', 'SEP', 'OCT', 'NOV', 'DIC'],
+  },
+  fr: {
+    days: ['LUN', 'MAR', 'MER', 'JEU', 'VEN', 'SAM', 'DIM'],
+    months: ['JAN', 'FÉV', 'MAR', 'AVR', 'MAI', 'JUN', 'JUL', 'AOÛ', 'SEP', 'OCT', 'NOV', 'DÉC'],
+  },
+  de: {
+    days: ['MO', 'DI', 'MI', 'DO', 'FR', 'SA', 'SO'],
+    months: ['JAN', 'FEB', 'MÄR', 'APR', 'MAI', 'JUN', 'JUL', 'AUG', 'SEP', 'OKT', 'NOV', 'DEZ'],
+  },
+}

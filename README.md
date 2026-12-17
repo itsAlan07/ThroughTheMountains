@@ -1,0 +1,139 @@
+# ThroughTheMountains — v0.1
+
+Watchface Zepp OS minimale ad alto contrasto per **Amazfit T-Rex 3 Pro 48mm** (display circolare AMOLED `480×480`, Zepp OS 5.0 / API Level `4.2`), progettata nello stile **`@isoipse_minimal_nero`**.
+
+| Modalità Normale (`480×480`) | Always-On Display (`OPR < 4%`) |
+| :---: | :---: |
+| ![Normal Preview](docs/preview-normal.png) | ![AOD Preview](docs/preview-aod.png) |
+
+---
+
+## Installazione su Amazfit T-Rex 3 Pro 48mm (Developer Mode + QR Code)
+
+### Scansiona il QR Code (`v0.1`)
+
+<p align="center">
+  <img src="docs/install-qr-v0.1.png" alt="ThroughTheMountains v0.1 Install QR Code" width="260" />
+</p>
+
+> **Payload codificato:** `zpkd1://raw.githubusercontent.com/itsAlan07/ThroughTheMountains/v0.1/dist/ThroughTheMountains-v0.1.zpk`
+> (Pacchetto `.zpk` compilato con Zeus CLI `v1.10.3` / `zpm v3.5.0` per i `deviceSource` ufficiali del T-Rex 3 Pro 48mm: `10551552`, `10551553`, `10551555`.)
+
+### Passaggi su Zepp App (Android / iOS)
+
+1. **Abilita la Modalità Sviluppatore (Developer Mode)** nell'app **Zepp**:
+   - Apri **Zepp App** sullo smartphone.
+   - Vai su **Profilo → Impostazioni → Informazioni (About)**.
+   - Tocca **7 volte** il logo Zepp finché non appare la conferma dell'attivazione della Developer Mode.
+2. **Installa la watchface via QR Code**:
+   - Torna su **Profilo → Amazfit T-Rex 3 Pro → Modalità Sviluppatore (Developer Mode)**.
+   - Tocca **+** / **Scansiona (Scan)** in alto a destra.
+   - Inquadra il QR code qui sopra (`docs/install-qr-v0.1.png`) oppure caricalo dalla galleria.
+   - Attendi il download e il trasferimento Bluetooth sull'orologio: la watchface **ThroughTheMountains** si attiverà automaticamente.
+
+### Alternative di installazione da PC (Zeus CLI)
+
+Se preferisci servire il pacchetto dalla tua rete Wi-Fi locale (senza login Zepp) oppure generare un QR ufficiale Zepp Cloud (valido 7 giorni):
+
+```bash
+npm install -g @zeppos/zeus-cli
+
+# Opzione A: QR locale sulla stessa rete Wi-Fi (nessun account Zepp richiesto)
+zeus preview --local --target "Amazfit T-Rex 3 Pro (48mm)"
+
+# Opzione B: QR ufficiale Zepp Cloud (valido 7 giorni, richiede login Zepp Open Platform)
+zeus login
+zeus preview --target "Amazfit T-Rex 3 Pro (48mm)"
+```
+
+---
+
+## Stile Visivo (`@isoipse_minimal_nero`)
+
+- **Sfondo & Topografia**: nero profondo `#050505` con isoipse alpine procedurali anti-aliased in `#1E2022` (e curve direttrici in `#282A2D`), mascherato con angoli trasparenti fuori dal cerchio utile (`r = 238 px`, margine safe-area `2 px`).
+- **Ghiera Perimetrale Tecnica**: 60 tacche radiali con accenti cardinali arancio-rossi `#E05A2B` e triangoli di riferimento a ore 3 e 9.
+- **Tipografia Centrale**: data compatta localizzata (es. `GIO 17 DIC` senza icona calendario né testi superflui), ora digitale `HH:MM` ad alto contrasto `#FFFFFF` con kerning ottico dinamico e secondi `SS` affiancati in `#E05A2B`.
+- **AOD Essenziale a Basso Consumo**: sfondo nero puro `#000000`, zero secondi, cifre vuote ad alto contrasto (`#B4B4B4` con due punti `#B84A24`) verificate programmaticamente a **3.16% OPR** (`10:09`) e **3.84% OPR** nel caso peggiore (`88:88`) — ben al di sotto della soglia massima Zepp del `10%`.
+
+---
+
+## Sensori & Dati Reali Collegati (T-Rex 3 Pro 48mm)
+
+| Blocco | Metrica | API / Sorgente Zepp OS | Fallback Primo Avvio |
+| --- | --- | --- | --- |
+| **Arco Superiore** | Livello Stress (0–100) + arco | `@zos/sensor` `Stress` + `ARC_PROGRESS` | `--` (arco a `0`) |
+| **In alto a sinistra** | Temp. attuale + Min / Max | `TEXT_IMG` (`WEATHER_CURRENT`, `WEATHER_LOW`, `WEATHER_HIGH`) | `--` (gestisce °C/°F e negativi) |
+| **In alto a destra** | Alba e Tramonto (`HH:MM`) | `TEXT_IMG` (`SUN_RISE`, `SUN_SET`) | `--:--` |
+| **Centro** | Data + `HH:MM` + `SS` | `@zos/sensor` `Time` (12h/24h, lingua via `hmSetting.getLanguage()`) | `-- ---` |
+| **In basso a sinistra** | Distanza giornaliera + Passi | `@zos/sensor` `Distance` (km/mi) + `Step` | `-- km` / `--` |
+| **In basso a destra** | Frequenza cardiaca + Batteria | `@zos/sensor` `HeartRate` (`getLast`/`onCurrentChange`) + `Battery` | `-- bpm` / `--%` (icona arancio `≤ 20%`) |
+| **Arco Inferiore** | Hybrid Charge (0–100) + arco | `data_type.BIO_CHARGE` (API 4.2, fallback `READINESS`) su `TEXT_IMG` + `ARC_PROGRESS` | `--` |
+
+> **Ottimizzazione batteria**: tramite `WIDGET_DELEGATE`, il timer dei secondi (`1 Hz`) e il listener continuo `HeartRate.onCurrentChange` vengono sospesi automaticamente in `pause_call` (schermo spento / AOD / cambio schermata) e tutti i listener vengono deregistati in `onDestroy()`.
+
+---
+
+## Azioni al Tocco (Elementi Cliccabili)
+
+La tabella seguente documenta i target e gli App ID verificati per **Zepp OS 5.0 (API Level 4.2)** sul T-Rex 3 Pro (`watchface/actions.js`):
+
+| Zona Toccabile | Meccanismo | Target / App ID | App Aperta sull'Orologio |
+| --- | --- | --- | --- |
+| **Arco Stress** | `IMG_CLICK` | `data_type.STRESS` | App Stress |
+| **Blocco Temperatura** | `IMG_CLICK` | `data_type.WEATHER_CURRENT` | App Meteo |
+| **Blocco Alba / Tramonto** | `IMG_CLICK` | `data_type.SUN_RISE` | App Sole & Luna / Meteo |
+| **Data** | `@zos/router` `launchApp` | `SYSTEM_APP_CALENDAR` (`native: true`) | Calendario |
+| **Orologio (`HH:MM`)** | `IMG_CLICK` | `data_type.ALARM_CLOCK` | Sveglie / Allarmi |
+| **Distanza & Passi** | `IMG_CLICK` | `data_type.STEP` | Attività / Dati Giornalieri |
+| **Frequenza Cardiaca** | `IMG_CLICK` | `data_type.HEART` | Frequenza Cardiaca |
+| **Batteria** | `@zos/router` `launchApp` | `SYSTEM_APP_SETTING` (fallback `data_type.BATTERY`) | Impostazioni / Batteria |
+| **Arco Hybrid Charge** | `IMG_CLICK` | `data_type.BIO_CHARGE` (fallback `data_type.READINESS`) | HybridCharge / BioCharge |
+
+---
+
+## Struttura del Progetto
+
+```text
+ThroughTheMountains/
+├── app.json                    # Manifest Zepp OS v3 (T-Rex 3 Pro 48mm, deviceSource 10551552/53/55)
+├── app.js                      # Entry point applicazione
+├── package.json                # Script NPM (assets, build, preview, qr)
+├── watchface/
+│   ├── index.js                # Entry point WatchFace (Normal, AOD, WIDGET_DELEGATE)
+│   ├── zos-compat.js           # Bridge sicuro @zos/ui, @zos/sensor, @zos/router, hmSetting
+│   ├── theme.js                # Palette @isoipse_minimal_nero, geometrie e hitbox
+│   ├── metrics.generated.js    # Metriche glifi per kerning ottico dinamico
+│   ├── sensors.js              # Controller sensori reali + cleanup batteria
+│   └── actions.js              # Zone cliccabili + matrice supporto API T-Rex 3 Pro
+├── assets/trex3pro-48mm/       # Asset nativi 480×480 (bg, icon 324×324, glifi, icone)
+├── scripts/
+│   ├── generate_assets.py      # Pipeline Python/Pillow (isoipse, ghiera, glifi, OPR AOD, preview)
+│   ├── generate_qr.py          # Estrazione .zpk/.zab e generazione QR PNG
+│   └── test_watchface.mjs      # Test offline runtime (fallback, asset, touch, 0 memory leak)
+├── docs/                       # Preview Normal/AOD e QR Code installazione v0.1
+└── dist/                       # Pacchetti compilati v0.1 (.zab e .zpk)
+```
+
+---
+
+## Build da Sorgente
+
+```bash
+# 1. Rigenera asset grafici, glifi, preview e verifica OPR AOD
+python3 scripts/generate_assets.py
+
+# 2. Esegui i test runtime offline
+node scripts/test_watchface.mjs
+
+# 3. Compila con Zeus CLI per Amazfit T-Rex 3 Pro (48mm)
+zeus build --target "Amazfit T-Rex 3 Pro (48mm)"
+
+# 4. Estrai .zpk/.zab versionati e aggiorna il QR code
+python3 scripts/generate_qr.py
+```
+
+---
+
+## Licenza
+
+MIT
