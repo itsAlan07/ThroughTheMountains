@@ -3,12 +3,12 @@ export const GLYPH_METRICS = {
   "clock": {
     "0": {
       "src": "clock/0.png",
-      "w": 49,
+      "w": 47,
       "h": 82
     },
     "1": {
       "src": "clock/1.png",
-      "w": 43,
+      "w": 34,
       "h": 82
     },
     "2": {
@@ -18,7 +18,7 @@ export const GLYPH_METRICS = {
     },
     "3": {
       "src": "clock/3.png",
-      "w": 45,
+      "w": 46,
       "h": 82
     },
     "4": {
@@ -33,22 +33,22 @@ export const GLYPH_METRICS = {
     },
     "6": {
       "src": "clock/6.png",
-      "w": 48,
+      "w": 45,
       "h": 82
     },
     "7": {
       "src": "clock/7.png",
-      "w": 45,
+      "w": 43,
       "h": 82
     },
     "8": {
       "src": "clock/8.png",
-      "w": 47,
+      "w": 46,
       "h": 82
     },
     "9": {
       "src": "clock/9.png",
-      "w": 48,
+      "w": 45,
       "h": 82
     },
     ":": {
@@ -60,12 +60,12 @@ export const GLYPH_METRICS = {
   "clockAod": {
     "0": {
       "src": "clock_aod/0.png",
-      "w": 49,
+      "w": 47,
       "h": 82
     },
     "1": {
       "src": "clock_aod/1.png",
-      "w": 43,
+      "w": 34,
       "h": 82
     },
     "2": {
@@ -75,7 +75,7 @@ export const GLYPH_METRICS = {
     },
     "3": {
       "src": "clock_aod/3.png",
-      "w": 45,
+      "w": 46,
       "h": 82
     },
     "4": {
@@ -90,22 +90,22 @@ export const GLYPH_METRICS = {
     },
     "6": {
       "src": "clock_aod/6.png",
-      "w": 48,
+      "w": 45,
       "h": 82
     },
     "7": {
       "src": "clock_aod/7.png",
-      "w": 45,
+      "w": 43,
       "h": 82
     },
     "8": {
       "src": "clock_aod/8.png",
-      "w": 47,
+      "w": 46,
       "h": 82
     },
     "9": {
       "src": "clock_aod/9.png",
-      "w": 48,
+      "w": 45,
       "h": 82
     },
     ":": {

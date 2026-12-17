@@ -101,15 +101,17 @@ const zosUiMock = {
 // Real T-Rex 3 Pro: BIO_CHARGE / READINESS only exposed by the legacy global hmUI.data_type
 globalThis.hmUI = { data_type: { BIO_CHARGE: 111, READINESS: 112 } }
 
+let compassFreqMode = null
 const zosSensorMock = {
   FREQ_MODE_NORMAL: 1,
+  FREQ_MODE_HIGH: 2,
   Compass: class {
     constructor() { this.cb = null }
     start() { compassRunning++ }
     stop() { compassRunning-- }
     getStatus() { return mockState.heading !== 'INVALID' }
     getDirectionAngle() { return mockState.heading }
-    setFreqMode() {}
+    setFreqMode(m) { compassFreqMode = m }
     onChange(cb) { this.cb = cb; activeListeners.compass++; globalThis.__compassCb = cb }
     offChange() { activeListeners.compass-- }
   },
@@ -168,9 +170,18 @@ globalThis.hmSetting = {
 }
 
 let activeTimers = 0
+let nextTimerId = 1
+const timerCallbacks = new Map()
 globalThis.timer = {
-  createTimer: () => { activeTimers++; return activeTimers },
-  stopTimer: () => { activeTimers-- },
+  createTimer: (_delay, interval, cb) => {
+    activeTimers++
+    const id = nextTimerId++
+    timerCallbacks.set(id, { interval, cb })
+    return id
+  },
+  stopTimer: (id) => {
+    if (timerCallbacks.delete(id)) activeTimers--
+  },
 }
 
 let watchfaceConfig = null
@@ -219,6 +230,7 @@ Module.registerHooks({
           export const Battery = m.Battery;
           export const Compass = m.Compass;
           export const FREQ_MODE_NORMAL = m.FREQ_MODE_NORMAL;
+          export const FREQ_MODE_HIGH = m.FREQ_MODE_HIGH;
         `,
       }
     }
@@ -274,23 +286,44 @@ assert.ok(
   'No ARC_PROGRESS should rely on data_type binding'
 )
 
-// Verify compass ring exists, started, and holds North-up while uncalibrated
+// Verify compass ring + 4 upright cardinal sprites (N, E, S, W) + smooth 30fps interpolation
 const ring = createdWidgets.find((w) => w.props.src === 'compass_ring.png')
 assert.ok(ring, 'Compass ring widget must exist')
+const nSprite = createdWidgets.find((w) => w.props.src === 'compass/n.png')
+const eSprite = createdWidgets.find((w) => w.props.src === 'compass/e.png')
+const sSprite = createdWidgets.find((w) => w.props.src === 'compass/s.png')
+const wSprite = createdWidgets.find((w) => w.props.src === 'compass/w.png')
+assert.ok(nSprite && eSprite && sSprite && wSprite, 'All 4 upright cardinal sprites (N, E, S, W) must exist')
+assert.equal(nSprite.props.angle, undefined, 'Cardinal N must stay upright (never rotated)')
 assert.equal(compassRunning, 1, 'Compass must start in active mode')
+assert.equal(compassFreqMode, zosSensorMock.FREQ_MODE_HIGH, 'Compass must use FREQ_MODE_HIGH for smooth updates')
 assert.equal(ring.props.angle, 0, 'Uncalibrated compass must hold North-up')
+
+// First valid heading snaps immediately (no sluggish spin on wake)
 mockState.heading = 90
 globalThis.__compassCb()
-assert.equal(ring.props.angle, 270, 'Heading 90° (facing East) must rotate ring to 270°')
-mockState.heading = 91
-globalThis.__compassCb()
-assert.equal(ring.props.angle, 270, 'Sub-threshold jitter (<2°) must not redraw ring')
-mockState.heading = 'INVALID'
-globalThis.__compassCb()
-assert.equal(ring.props.angle, 270, 'INVALID heading must hold last orientation')
+assert.equal(ring.props.angle, 270, 'First heading 90° (facing East) must snap ring to 270°')
+assert.ok(nSprite.props.x < 40, 'Heading 90° must place upright N at 9 o\'clock (left edge)')
+assert.ok(eSprite.props.y < 30, 'Heading 90° must place upright E at 12 o\'clock (top)')
+
+// Subsequent heading changes animate smoothly via 30fps interpolation timer and auto-stop when settled
 mockState.heading = 0
 globalThis.__compassCb()
-assert.equal(ring.props.angle, 0, 'Heading 0° must bring N to 12 o\'clock')
+const stepAnim = () => {
+  for (const t of [...timerCallbacks.values()]) {
+    if (t.interval === 33) t.cb()
+  }
+}
+stepAnim()
+assert.ok(ring.props.angle > 270 && ring.props.angle < 360, 'First interpolation frame must move smoothly along shortest arc')
+for (let k = 0; k < 40; k++) stepAnim()
+assert.equal(ring.props.angle, 0, 'Interpolation must converge cleanly to 0° (North at 12 o\'clock)')
+assert.equal([...timerCallbacks.values()].filter((t) => t.interval === 33).length, 0, 'Compass anim timer must auto-stop when settled')
+
+// INVALID reading holds last orientation
+mockState.heading = 'INVALID'
+globalThis.__compassCb()
+assert.equal(ring.props.angle, 0, 'INVALID heading must hold last orientation')
 
 // 2. Verify every referenced PNG asset exists on disk
 const assetPaths = new Set()

@@ -32,8 +32,10 @@ function buildNormalLayer() {
     show_level: SHOW_LEVEL.ONLY_NORMAL,
   })
 
-  // 1b. Live compass bezel (replaces the old static hour/minute ticks). Rotated around the
-  //     screen center by sensors.js from @zos/sensor Compass: angle = (360 - heading) % 360.
+  // 1b. Live ultra-minimal compass bezel:
+  //     - Rotating 480x480 tick ring (45° intercardinal ticks only)
+  //     - 4 separate upright cardinal sprites (N, E, S, W) that orbit along the pure black
+  //       perimeter band while always staying vertical (never tilted or upside down).
   refs.compassRing = createWidget(W.IMG, {
     x: 0,
     y: 0,
@@ -46,6 +48,25 @@ function buildNormalLayer() {
     angle: 0,
     src: COMPASS.src,
     show_level: SHOW_LEVEL.ONLY_NORMAL,
+  })
+
+  refs.compassCardinals = COMPASS.CARDINALS.map((c) => {
+    const rad = ((c.offsetDeg - 90) * Math.PI) / 180
+    const x = Math.round(SCREEN.CX + Math.cos(rad) * COMPASS.LABEL_RADIUS - c.w / 2)
+    const y = Math.round(SCREEN.CY + Math.sin(rad) * COMPASS.LABEL_RADIUS - c.h / 2)
+    return {
+      spec: c,
+      lastX: x,
+      lastY: y,
+      widget: createWidget(W.IMG, {
+        x,
+        y,
+        w: c.w,
+        h: c.h,
+        src: c.src,
+        show_level: SHOW_LEVEL.ONLY_NORMAL,
+      }),
+    }
   })
 
   // 2. Top Arc — Stress (Track + Live Progress Arc + Label + Value)

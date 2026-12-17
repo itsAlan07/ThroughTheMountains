@@ -51,7 +51,11 @@ export function createSensorController(widgets) {
     batterySensor: null,
     compass: null,
     isCompassActive: false,
+    hasCompassFix: false,
+    targetHeading: 0,
+    displayHeading: 0,
     ringAngle: 0,
+    compassAnimTimer: null,
     secTimer: null,
     isLiveHrAttached: false,
     lastMinuteKey: '',
@@ -280,45 +284,108 @@ export function createSensorController(widgets) {
   }
 
   /**
-   * Compass heading -> bezel rotation.
+   * Compass heading -> ultra-minimal bezel rotation + upright cardinal sprites.
    * getDirectionAngle() = clockwise angle of the watch 12 o'clock relative to true North.
-   * Rotating the ring (N drawn at 12 o'clock) by (360 - heading) keeps N pointing North and
-   * brings the facing direction under the fixed lubber marker at 12 o'clock.
+   *   - 45° tick ring rotates by (360 - heading) % 360 so North aligns with real North.
+   *   - N, E, S, W sprites orbit at COMPASS.LABEL_RADIUS staying always vertical (angle 0).
+   *   - Shortest-arc 30 FPS interpolation smooths out sensor steps and auto-idles when still.
    */
-  function applyCompassAngle(force = false) {
-    if (!widgets.compassRing || !state.compass) return
+  function renderCompassAt(headingDeg, force = false) {
+    const norm = ((headingDeg % 360) + 360) % 360
+    const ringAngle = Math.round((360 - norm) % 360) % 360
+
+    if (widgets.compassRing && (force || ringAngle !== state.ringAngle)) {
+      state.ringAngle = ringAngle
+      // Omit `src` on angle updates so Zepp OS does not re-bind the texture every frame
+      widgets.compassRing.setProperty(PROP.MORE, {
+        pos_x: 0,
+        pos_y: 0,
+        center_x: SCREEN.CX,
+        center_y: SCREEN.CY,
+        angle: ringAngle,
+      })
+    }
+
+    if (Array.isArray(widgets.compassCardinals)) {
+      for (let i = 0; i < widgets.compassCardinals.length; i++) {
+        const item = widgets.compassCardinals[i]
+        const c = item.spec
+        const screenDeg = (c.offsetDeg - norm + 360) % 360
+        const rad = ((screenDeg - 90) * Math.PI) / 180
+        const x = Math.round(SCREEN.CX + Math.cos(rad) * COMPASS.LABEL_RADIUS - c.w / 2)
+        const y = Math.round(SCREEN.CY + Math.sin(rad) * COMPASS.LABEL_RADIUS - c.h / 2)
+        if (force || x !== item.lastX || y !== item.lastY) {
+          item.lastX = x
+          item.lastY = y
+          item.widget.setProperty(PROP.MORE, { x, y })
+        }
+      }
+    }
+  }
+
+  function stopCompassAnim() {
+    if (state.compassAnimTimer) {
+      stopInterval(state.compassAnimTimer)
+      state.compassAnimTimer = null
+    }
+  }
+
+  function stepCompassAnimation() {
+    if (!state.isCompassActive || !state.hasCompassFix) {
+      stopCompassAnim()
+      return
+    }
+    // Shortest signed angular delta in (-180, 180]
+    const diff = ((state.targetHeading - state.displayHeading + 540) % 360) - 180
+    if (Math.abs(diff) <= COMPASS.SNAP_EPSILON_DEG) {
+      state.displayHeading = state.targetHeading
+      renderCompassAt(state.displayHeading, false)
+      stopCompassAnim()
+      return
+    }
+    state.displayHeading = (state.displayHeading + diff * COMPASS.LERP_FACTOR + 360) % 360
+    renderCompassAt(state.displayHeading, false)
+  }
+
+  function ensureCompassAnim() {
+    if (!state.compassAnimTimer && state.isCompassActive) {
+      state.compassAnimTimer = startInterval(COMPASS.ANIM_INTERVAL_MS, stepCompassAnimation)
+    }
+  }
+
+  function applyCompassAngle(snap = false) {
+    if (!state.compass) return
     let heading = null
     try {
       const v = state.compass.getDirectionAngle()
-      if (typeof v === 'number' && Number.isFinite(v)) heading = v
+      if (typeof v === 'number' && Number.isFinite(v)) heading = ((v % 360) + 360) % 360
     } catch (_e) {}
     if (heading === null) return // 'INVALID' (not calibrated): hold last orientation
 
-    const target = (360 - (Math.round(heading) % 360)) % 360
-    let delta = Math.abs(target - state.ringAngle)
-    if (delta > 180) delta = 360 - delta
-    if (!force && delta < COMPASS.MIN_STEP_DEG) return
+    state.targetHeading = heading
+    if (snap || !state.hasCompassFix) {
+      state.hasCompassFix = true
+      state.displayHeading = heading
+      renderCompassAt(heading, true)
+      stopCompassAnim()
+      return
+    }
 
-    state.ringAngle = target
-    widgets.compassRing.setProperty(PROP.MORE, {
-      x: 0,
-      y: 0,
-      w: SCREEN.W,
-      h: SCREEN.H,
-      pos_x: 0,
-      pos_y: 0,
-      center_x: SCREEN.CX,
-      center_y: SCREEN.CY,
-      src: COMPASS.src,
-      angle: target,
-    })
+    const diff = Math.abs(((state.targetHeading - state.displayHeading + 540) % 360) - 180)
+    if (diff >= COMPASS.REDRAW_EPSILON_DEG) {
+      ensureCompassAnim()
+    }
   }
 
   function startCompass() {
     if (!state.compass || state.isCompassActive) return
     try {
-      if (typeof state.compass.setFreqMode === 'function' && sensorsApi.FREQ_MODE_NORMAL !== undefined) {
-        state.compass.setFreqMode(sensorsApi.FREQ_MODE_NORMAL)
+      if (typeof state.compass.setFreqMode === 'function') {
+        const mode =
+          sensorsApi.FREQ_MODE_HIGH !== undefined
+            ? sensorsApi.FREQ_MODE_HIGH
+            : sensorsApi.FREQ_MODE_NORMAL
+        if (mode !== undefined) state.compass.setFreqMode(mode)
       }
     } catch (_e) {}
     try {
@@ -330,6 +397,7 @@ export function createSensorController(widgets) {
   }
 
   function stopCompass() {
+    stopCompassAnim()
     if (!state.compass || !state.isCompassActive) return
     try {
       state.compass.offChange(state.callbacks.onCompass)

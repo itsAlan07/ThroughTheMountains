@@ -30,7 +30,7 @@ export const ARCS = {
   STRESS: {
     center_x: 240,
     center_y: 240,
-    radius: 204,
+    radius: 201,
     start_angle: -38,
     end_angle: 38,
     line_width: 6,
@@ -38,7 +38,7 @@ export const ARCS = {
   HYBRID_CHARGE: {
     center_x: 240,
     center_y: 240,
-    radius: 204,
+    radius: 201,
     start_angle: 218,
     end_angle: 142,
     line_width: 6,
@@ -49,17 +49,29 @@ export const ARCS = {
 // arc frames (0..100 % in 5 % steps) cropped to this box. Must match HYBRID_BOX in generate_assets.py.
 export const HYBRID_LEVEL = {
   x: 100,
-  y: 388,
+  y: 386,
   w: 280,
   h: 64,
   images: Array.from({ length: 21 }, (_v, i) => `hybrid/${i}.png`),
 }
 
-// Live rotating compass bezel (480x480 transparent ring, N drawn at 12 o'clock)
+// Live ultra-minimal compass bezel:
+//   - Rotating 480x480 ring contains only clean 45° intercardinal ticks
+//   - 4 upright cardinal sprites (N, E, S, W) orbit at LABEL_RADIUS staying always vertical
+//   - High-frequency sensor + 30fps shortest-arc interpolation for fluid motion
 export const COMPASS = {
   src: 'compass_ring.png',
-  // Minimum heading change (degrees) before redrawing the ring — avoids jitter & saves power
-  MIN_STEP_DEG: 2,
+  LABEL_RADIUS: 225.5,
+  ANIM_INTERVAL_MS: 33, // ~30 FPS smooth interpolation while awake
+  LERP_FACTOR: 0.34,    // Responsive critically-damped feel
+  SNAP_EPSILON_DEG: 0.25,
+  REDRAW_EPSILON_DEG: 0.35,
+  CARDINALS: [
+    { key: 'N', offsetDeg: 0, src: 'compass/n.png', w: 24, h: 24 },
+    { key: 'E', offsetDeg: 90, src: 'compass/e.png', w: 20, h: 20 },
+    { key: 'S', offsetDeg: 180, src: 'compass/s.png', w: 20, h: 20 },
+    { key: 'W', offsetDeg: 270, src: 'compass/w.png', w: 20, h: 20 },
+  ],
 }
 
 // Pre-rendered digit font arrays for firmware-bound TEXT_IMG widgets
