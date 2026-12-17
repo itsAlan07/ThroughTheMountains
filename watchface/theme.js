@@ -133,6 +133,7 @@ export const ICONS = {
   TEMP_MAX: 'icons/temp_max.png',
   SUNRISE: 'icons/sunrise.png',
   SUNSET: 'icons/sunset.png',
+  ALTITUDE: 'icons/altitude.png',
   DISTANCE: 'icons/distance.png',
   STEPS: 'icons/steps.png',
   HEART: 'icons/heart.png',
@@ -157,36 +158,40 @@ export const LAYOUT = {
   SUNSET_ICON: { x: 284, y: 140, w: 20, h: 18 },
   SUNSET_VAL: { x: 310, y: 139, w: 94, h: 19 },
 
-  DATE: { x: 110, y: 174, w: 260, h: 24 },
-  CLOCK_Y: 204,
+  // Date centered on interrupted upper divider (y = 172); Altitude mirrored on lower divider (y = 308)
+  DATE: { x: 164, y: 160, w: 152, h: 24 },
+  CLOCK_Y: 188,
   CLOCK_GAP: 4,
-  SEC_Y: 262,
+  SEC_Y: 250,
   SEC_GAP: 9,
+  ALTITUDE_ICON: { x: 190, y: 300, w: 18, h: 16 },
+  ALTITUDE_VAL: { x: 213, y: 296, w: 102, h: 24 },
 
-  DIST_ICON: { x: 76, y: 322, w: 18, h: 18 },
-  DIST_VAL: { x: 100, y: 321, w: 126, h: 20 },
-  STEPS_ICON: { x: 76, y: 351, w: 18, h: 18 },
-  STEPS_VAL: { x: 100, y: 347, w: 126, h: 26 },
+  DIST_ICON: { x: 76, y: 326, w: 18, h: 18 },
+  DIST_VAL: { x: 100, y: 325, w: 126, h: 20 },
+  STEPS_ICON: { x: 76, y: 355, w: 18, h: 18 },
+  STEPS_VAL: { x: 100, y: 351, w: 126, h: 26 },
 
-  HR_ICON: { x: 284, y: 322, w: 18, h: 18 },
-  HR_VAL: { x: 308, y: 318, w: 110, h: 26 },
-  BATT_ICON: { x: 284, y: 351, w: 18, h: 18 },
-  BATT_VAL: { x: 308, y: 347, w: 100, h: 26 },
+  HR_ICON: { x: 284, y: 326, w: 18, h: 18 },
+  HR_VAL: { x: 308, y: 322, w: 110, h: 26 },
+  BATT_ICON: { x: 284, y: 355, w: 18, h: 18 },
+  BATT_VAL: { x: 308, y: 351, w: 100, h: 26 },
 
   HYBRID_VALUE: { x: 180, y: 385, w: 120, h: 26 },
   HYBRID_LABEL: { x: 150, y: 413, w: 180, h: 18 },
 }
 
-// Clickable hotzones (non-overlapping, generously sized for outdoor glove/finger taps)
+// Clickable hotzones (10 non-overlapping zones, generously sized for outdoor glove/finger taps)
 export const HITBOXES = {
   STRESS: { x: 155, y: 24, w: 170, h: 68 },
-  WEATHER: { x: 64, y: 98, w: 150, h: 70 },
-  SUN: { x: 268, y: 98, w: 148, h: 70 },
-  DATE: { x: 120, y: 171, w: 240, h: 30 },
-  CLOCK: { x: 76, y: 202, w: 328, h: 104 },
-  ACTIVITY: { x: 64, y: 312, w: 162, h: 70 },
-  HEART_RATE: { x: 268, y: 312, w: 148, h: 34 },
-  BATTERY: { x: 268, y: 347, w: 148, h: 36 },
+  WEATHER: { x: 64, y: 98, w: 150, h: 60 },
+  SUN: { x: 268, y: 98, w: 148, h: 60 },
+  DATE: { x: 156, y: 158, w: 168, h: 28 },
+  CLOCK: { x: 72, y: 187, w: 336, h: 108 },
+  ALTITUDE: { x: 156, y: 296, w: 168, h: 24 },
+  ACTIVITY: { x: 64, y: 321, w: 162, h: 62 },
+  HEART_RATE: { x: 268, y: 321, w: 148, h: 29 },
+  BATTERY: { x: 268, y: 351, w: 148, h: 32 },
   HYBRID_CHARGE: { x: 150, y: 384, w: 180, h: 74 },
 }
 

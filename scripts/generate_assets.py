@@ -225,12 +225,15 @@ def generate_background() -> Image.Image:
         fill=C_ACCENT,
     )
 
-    # Structural technical horizontal framing hairlines around central clock band
-    for y_line in (169, 310):
+    # Symmetrical interrupted horizontal framing hairlines around central clock band:
+    # Top (y = 172) is broken cleanly by the Date; Bottom (y = 308) is broken cleanly by Altitude.
+    for y_line in (172, 308):
         yl = y_line * ss
-        draw.line([68 * ss, yl, 412 * ss, yl], fill=(38, 38, 38, 255), width=2)
-        # Subtle orange-red technical end-ticks
+        # Left segment + orange-red outer end-tick
+        draw.line([68 * ss, yl, 162 * ss, yl], fill=(38, 38, 38, 255), width=2)
         draw.line([68 * ss, yl, 76 * ss, yl], fill=C_ACCENT, width=2)
+        # Right segment + orange-red outer end-tick
+        draw.line([318 * ss, yl, 412 * ss, yl], fill=(38, 38, 38, 255), width=2)
         draw.line([404 * ss, yl, 412 * ss, yl], fill=C_ACCENT, width=2)
 
     # Subtle vertical quadrant divider ticks (upper & lower data blocks)
@@ -351,16 +354,16 @@ def generate_glyphs() -> dict:
         "seconds": {},
     }
 
-    # 1. Main Digital Clock HH:MM (96px height, condensed bold, pure white)
-    clock_h = 96
+    # 1. Main Digital Clock HH:MM (106px height, Space Grotesk Bold 700, pure white)
+    clock_h = 106
     for ch in "0123456789":
         im = render_glyph(
             ch,
             FONT_BOLD,
-            font_size=90,
+            font_size=98,
             target_h=clock_h,
             color=C_WHITE,
-            condense=0.87,
+            condense=0.85,
             pad_x=2,
         )
         im.save(ASSETS_DIR / "clock" / f"{ch}.png", optimize=True)
@@ -374,10 +377,10 @@ def generate_glyphs() -> dict:
         im_aod = render_glyph(
             ch,
             FONT_BOLD,
-            font_size=90,
+            font_size=98,
             target_h=clock_h,
             color=C_AOD_STROKE,
-            condense=0.87,
+            condense=0.85,
             pad_x=2,
             hollow=True,
             stroke_px=3,
@@ -402,18 +405,18 @@ def generate_glyphs() -> dict:
         "h": colon_aod.height,
     }
 
-    # 2. Seconds SS digits (32px height, bold accent orange-red)
-    sec_h = 32
+    # 2. Seconds SS digits (36px height, Space Grotesk Bold 700, accent orange-red)
+    sec_h = 36
     for ch in "0123456789":
         im = render_glyph(
             ch,
             FONT_BOLD,
-            font_size=30,
+            font_size=34,
             target_h=sec_h,
             color=C_ACCENT,
-            condense=0.88,
+            condense=0.86,
             pad_x=1,
-            fixed_width=17,
+            fixed_width=21,
         )
         im.save(ASSETS_DIR / "clock" / "sec" / f"{ch}.png", optimize=True)
         metrics["seconds"][ch] = {"src": f"clock/sec/{ch}.png", "w": im.width, "h": im.height}
@@ -603,6 +606,26 @@ def generate_icons():
     make_batt(C_MID_GRAY, "battery.png")
     make_batt(C_ACCENT, "battery_low.png")
 
+    # Minimal twin-peak mountain icon (18x16) in orange-red #E05A2B for Altitude
+    def draw_altitude(d, s):
+        # Clean angular alpine silhouette (primary peak + secondary ridge)
+        d.line(
+            [(1 * s, 13 * s), (6.5 * s, 3 * s), (11.5 * s, 13 * s)],
+            fill=C_ACCENT,
+            width=int(2.1 * s),
+            joint="curve",
+        )
+        d.line(
+            [(9.5 * s, 9.5 * s), (12.8 * s, 5.2 * s), (17 * s, 13 * s)],
+            fill=C_ACCENT,
+            width=int(2.0 * s),
+            joint="curve",
+        )
+        # Subtle base line
+        d.line([(1 * s, 13.5 * s), (17 * s, 13.5 * s)], fill=C_ACCENT, width=int(1.6 * s))
+
+    make_icon(18, 16, draw_altitude, "altitude.png")
+
 
 def draw_zepp_arc(
     img: Image.Image,
@@ -783,7 +806,7 @@ def render_clock_into(canvas: Image.Image, metrics: dict, time_str: str, sec_str
         start_x = round((W - total_w) / 2)
 
     cur_x = start_x
-    clock_y = 204
+    clock_y = 188
     for c in chars:
         im = Image.open(ASSETS_DIR / gset[c]["src"]).convert("RGBA")
         canvas.alpha_composite(im, (cur_x, clock_y))
@@ -791,7 +814,7 @@ def render_clock_into(canvas: Image.Image, metrics: dict, time_str: str, sec_str
 
     if not is_aod and sec_str:
         sx = cur_x - gap + 9
-        sy = 262
+        sy = 250
         for sc in sec_str:
             im = Image.open(ASSETS_DIR / metrics["seconds"][sc]["src"]).convert("RGBA")
             canvas.alpha_composite(im, (sx, sy))
@@ -806,7 +829,8 @@ def generate_previews(
     preview_heading: float = 0.0,
 ):
     """Generate realistic 480x480 Normal & AOD previews + 324x324 icon.png and verify AOD OPR."""
-    f_date = ImageFont.truetype(FONT_BOLD, 19)
+    f_date = ImageFont.truetype(FONT_BOLD, 18)
+    f_alt = ImageFont.truetype(FONT_SANS_BOLD, 18)
     f_label = ImageFont.truetype(FONT_SANS_BOLD, 12)
     f_metric = ImageFont.truetype(FONT_SANS_BOLD, 19)
     f_stress = ImageFont.truetype(FONT_BOLD, 22)
@@ -852,21 +876,26 @@ def generate_previews(
     normal.alpha_composite(Image.open(ASSETS_DIR / "icons" / "sunset.png"), (284, 140))
     paste_digit_string(normal, ASSETS_DIR / "digits_sm", "16:45", 310, 139, space=1)
 
-    # Central Band: Date (no calendar icon, no extra text) + Large 96px HH:MM + 32px SS
-    d.text((CX, 177), "GIO 17 DIC", font=f_date, fill=C_LIGHT_GRAY, anchor="mt")
+    # Central Band:
+    #   - Date centered EXACTLY on the interrupted top divider (y = 172)
+    #   - Enlarged 106px HH:MM + 36px SS
+    #   - Altitude (mountain icon + meters) centered EXACTLY on the interrupted bottom divider (y = 308)
+    d.text((CX, 172), "GIO 17 DIC", font=f_date, fill=C_LIGHT_GRAY, anchor="mm")
     render_clock_into(normal, metrics, "10:09", "36", is_aod=False)
+    normal.alpha_composite(Image.open(ASSETS_DIR / "icons" / "altitude.png"), (190, 300))
+    d.text((213, 308), "1,240 m", font=f_alt, fill=C_WHITE, anchor="lm")
 
     # Lower-Left: Daily Distance & Steps
-    normal.alpha_composite(Image.open(ASSETS_DIR / "icons" / "distance.png"), (76, 322))
-    d.text((100, 320), "6.8 km", font=f_metric, fill=C_WHITE)
-    normal.alpha_composite(Image.open(ASSETS_DIR / "icons" / "steps.png"), (76, 351))
-    d.text((100, 349), "8,940", font=f_metric, fill=C_LIGHT_GRAY)
+    normal.alpha_composite(Image.open(ASSETS_DIR / "icons" / "distance.png"), (76, 326))
+    d.text((100, 324), "6.8 km", font=f_metric, fill=C_WHITE)
+    normal.alpha_composite(Image.open(ASSETS_DIR / "icons" / "steps.png"), (76, 355))
+    d.text((100, 353), "8,940", font=f_metric, fill=C_LIGHT_GRAY)
 
     # Lower-Right: Heart Rate & Battery
-    normal.alpha_composite(Image.open(ASSETS_DIR / "icons" / "heart.png"), (284, 322))
-    d.text((308, 320), "64 bpm", font=f_metric, fill=C_WHITE)
-    normal.alpha_composite(Image.open(ASSETS_DIR / "icons" / "battery.png"), (284, 351))
-    d.text((308, 349), "86%", font=f_metric, fill=C_LIGHT_GRAY)
+    normal.alpha_composite(Image.open(ASSETS_DIR / "icons" / "heart.png"), (284, 326))
+    d.text((308, 324), "64 bpm", font=f_metric, fill=C_WHITE)
+    normal.alpha_composite(Image.open(ASSETS_DIR / "icons" / "battery.png"), (284, 355))
+    d.text((308, 353), "86%", font=f_metric, fill=C_LIGHT_GRAY)
 
     # Bottom Hybrid Charge Arc (180° = 6 o'clock, 218° -> 142° left-to-right, r = 201)
     paste_digit_string(normal, ASSETS_DIR / "digits_md", "82", CX, 385, space=1, align="center")
@@ -884,7 +913,7 @@ def generate_previews(
     def build_aod_frame(t_str: str) -> Image.Image:
         aod = Image.new("RGBA", (W, H), (0, 0, 0, 255))
         ad = ImageDraw.Draw(aod)
-        ad.text((CX, 177), "GIO 17 DIC", font=f_date, fill=(154, 154, 154, 255), anchor="mt")
+        ad.text((CX, 172), "GIO 17 DIC", font=f_date, fill=(154, 154, 154, 255), anchor="mm")
         render_clock_into(aod, metrics, t_str, "", is_aod=True)
         return aod
 

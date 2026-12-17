@@ -18,7 +18,8 @@
     "data:user.hd.stress",
     "data:user.hd.calorie",
     "data:user.hd.pai",
-    "device:os.compass"
+    "device:os.compass",
+    "device:os.barometer"
   ],
   "runtime": {
     "apiVersion": {

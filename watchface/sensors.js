@@ -49,6 +49,7 @@ export function createSensorController(widgets) {
     hrSensor: null,
     stepSensor: null,
     batterySensor: null,
+    barometerSensor: null,
     compass: null,
     isCompassActive: false,
     hasCompassFix: false,
@@ -485,12 +486,35 @@ export function createSensorController(widgets) {
     }
   }
 
+  function updateAltitude() {
+    let alt = null
+    try {
+      if (state.barometerSensor && typeof state.barometerSensor.getAltitude === 'function') {
+        const v = state.barometerSensor.getAltitude()
+        // Valid terrestrial altitude range (-500 m .. 10,000 m)
+        if (typeof v === 'number' && Number.isFinite(v) && v > -500 && v < 10000) {
+          alt = Math.round(v)
+        }
+      }
+    } catch (_e) {}
+
+    if (widgets.altitudeText) {
+      if (alt === null) {
+        widgets.altitudeText.setProperty(PROP.TEXT, '-- m')
+      } else {
+        const sign = alt < 0 ? '-' : ''
+        widgets.altitudeText.setProperty(PROP.TEXT, `${sign}${formatThousands(Math.abs(alt))} m`)
+      }
+    }
+  }
+
   function refreshAll() {
     updateTime(true)
     updateStress()
     updateHeartRate(false)
     updateSteps()
     updateBattery()
+    updateAltitude()
   }
 
   function init() {
@@ -499,6 +523,7 @@ export function createSensorController(widgets) {
     state.hrSensor = safeNew(sensorsApi.HeartRate)
     state.stepSensor = safeNew(sensorsApi.Step)
     state.batterySensor = safeNew(sensorsApi.Battery)
+    state.barometerSensor = safeNew(sensorsApi.Barometer)
     state.compass = safeNew(sensorsApi.Compass)
 
     state.callbacks.onPerMinute = () => updateTime(true)
@@ -507,6 +532,7 @@ export function createSensorController(widgets) {
     state.callbacks.onHrCurrent = () => updateHeartRate(true)
     state.callbacks.onStep = () => updateSteps()
     state.callbacks.onBattery = () => updateBattery()
+    state.callbacks.onAltitude = () => updateAltitude()
     state.callbacks.onCompass = () => applyCompassAngle(false)
 
     try {
@@ -524,6 +550,9 @@ export function createSensorController(widgets) {
       }
       if (state.batterySensor && typeof state.batterySensor.onChange === 'function') {
         state.batterySensor.onChange(state.callbacks.onBattery)
+      }
+      if (state.barometerSensor && typeof state.barometerSensor.onChange === 'function') {
+        state.barometerSensor.onChange(state.callbacks.onAltitude)
       }
     } catch (_e) {}
 
@@ -557,6 +586,9 @@ export function createSensorController(widgets) {
       }
       if (state.batterySensor && typeof state.batterySensor.offChange === 'function') {
         state.batterySensor.offChange(state.callbacks.onBattery)
+      }
+      if (state.barometerSensor && typeof state.barometerSensor.offChange === 'function') {
+        state.barometerSensor.offChange(state.callbacks.onAltitude)
       }
     } catch (_e) {}
   }

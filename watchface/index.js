@@ -233,11 +233,11 @@ function buildNormalLayer() {
     show_level: SHOW_LEVEL.ONLY_NORMAL,
   })
 
-  // 5. Central Band — Clean Date above Large Digital HH:MM + Smaller SS
+  // 5. Central Band — Date on upper interrupted divider, 106px HH:MM + 36px SS, Altitude on lower divider
   refs.dateNormal = createWidget(W.TEXT, {
     ...LAYOUT.DATE,
     text: '-- ---',
-    text_size: 19,
+    text_size: 18,
     color: COLORS.LIGHT_GRAY,
     align_h: ALIGN.CENTER_H,
     align_v: ALIGN.CENTER_V,
@@ -245,33 +245,51 @@ function buildNormalLayer() {
     show_level: SHOW_LEVEL.ONLY_NORMAL,
   })
 
-  // 5 optically kerned sprite slots: [H1, H2, ':', M1, M2] (96px tall)
+  // 5 optically kerned sprite slots: [H1, H2, ':', M1, M2] (106px tall)
   for (let i = 0; i < 5; i++) {
     refs.clockNormal.push(
       createWidget(W.IMG, {
         x: 0,
         y: LAYOUT.CLOCK_Y,
-        w: 68,
-        h: 96,
+        w: 72,
+        h: 106,
         src: i === 2 ? 'clock/colon.png' : 'clock/0.png',
         show_level: SHOW_LEVEL.ONLY_NORMAL,
       })
     )
   }
 
-  // 2 smaller seconds sprite slots: [S1, S2] (32px tall)
+  // 2 smaller seconds sprite slots: [S1, S2] (36px tall)
   for (let i = 0; i < 2; i++) {
     refs.secNormal.push(
       createWidget(W.IMG, {
-        x: 344 + i * 20,
+        x: 344 + i * 22,
         y: LAYOUT.SEC_Y,
         w: 22,
-        h: 32,
+        h: 36,
         src: 'clock/sec/0.png',
         show_level: SHOW_LEVEL.ONLY_NORMAL,
       })
     )
   }
+
+  // 5b. Altitude (Barometer sensor) mirrored symmetrically on the lower interrupted divider (y = 308)
+  createWidget(W.IMG, {
+    ...LAYOUT.ALTITUDE_ICON,
+    src: ICONS.ALTITUDE,
+    show_level: SHOW_LEVEL.ONLY_NORMAL,
+  })
+
+  refs.altitudeText = createWidget(W.TEXT, {
+    ...LAYOUT.ALTITUDE_VAL,
+    text: '-- m',
+    text_size: 18,
+    color: COLORS.WHITE,
+    align_h: ALIGN.LEFT,
+    align_v: ALIGN.CENTER_V,
+    text_style: TEXT_STYLE.NONE,
+    show_level: SHOW_LEVEL.ONLY_NORMAL,
+  })
 
   // 6. Lower-Left Block — Daily Distance (firmware-native DATA_TYPE.DISTANCE) & Daily Steps
   createWidget(W.IMG, {
@@ -416,7 +434,7 @@ function buildAodLayer(refs) {
   refs.dateAod = createWidget(W.TEXT, {
     ...LAYOUT.DATE,
     text: '-- ---',
-    text_size: 19,
+    text_size: 18,
     color: COLORS.AOD_DATE,
     align_h: ALIGN.CENTER_H,
     align_v: ALIGN.CENTER_V,
@@ -430,8 +448,8 @@ function buildAodLayer(refs) {
       createWidget(W.IMG, {
         x: 0,
         y: LAYOUT.CLOCK_Y,
-        w: 68,
-        h: 96,
+        w: 72,
+        h: 106,
         src: i === 2 ? 'clock_aod/colon.png' : 'clock_aod/0.png',
         show_level: SHOW_LEVEL.ONLY_AOD,
       })

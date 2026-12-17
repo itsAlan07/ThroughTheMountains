@@ -27,6 +27,7 @@ const activeListeners = {
   step: 0,
   distance: 0,
   battery: 0,
+  barometer: 0,
   compass: 0,
 }
 let compassRunning = 0
@@ -44,6 +45,7 @@ const mockState = {
   steps: null,
   distance: null,
   battery: null,
+  altitude: null,
   heading: 'INVALID',
 }
 
@@ -155,11 +157,18 @@ const zosSensorMock = {
     onChange() { activeListeners.battery++ }
     offChange() { activeListeners.battery-- }
   },
+  Barometer: class {
+    getAltitude() { return mockState.altitude }
+    onChange() { activeListeners.barometer++ }
+    offChange() { activeListeners.barometer-- }
+  },
 }
 
 const zosRouterMock = {
   SYSTEM_APP_CALENDAR: 9001,
   SYSTEM_APP_SETTING: 9002,
+  SYSTEM_APP_ALTIMETER: 9003,
+  SYSTEM_APP_COMPASS: 9004,
   checkSystemApp: () => true,
   launchApp: (opt) => launchedApps.push(opt),
 }
@@ -228,6 +237,7 @@ Module.registerHooks({
           export const Step = m.Step;
           export const Distance = m.Distance;
           export const Battery = m.Battery;
+          export const Barometer = m.Barometer;
           export const Compass = m.Compass;
           export const FREQ_MODE_NORMAL = m.FREQ_MODE_NORMAL;
           export const FREQ_MODE_HIGH = m.FREQ_MODE_HIGH;
@@ -242,6 +252,8 @@ Module.registerHooks({
           const m = globalThis.__ZOS_MOCKS__.router;
           export const SYSTEM_APP_CALENDAR = m.SYSTEM_APP_CALENDAR;
           export const SYSTEM_APP_SETTING = m.SYSTEM_APP_SETTING;
+          export const SYSTEM_APP_ALTIMETER = m.SYSTEM_APP_ALTIMETER;
+          export const SYSTEM_APP_COMPASS = m.SYSTEM_APP_COMPASS;
           export const checkSystemApp = m.checkSystemApp;
           export const launchApp = m.launchApp;
         `,
@@ -265,6 +277,7 @@ assert.ok(textValues().includes('GIO 17 DIC'), 'Localized Italian date should re
 assert.ok(textValues().includes('--'), 'Stress & steps should gracefully fallback to --')
 assert.ok(textValues().includes('-- bpm'), 'Heart rate should gracefully fallback to -- bpm')
 assert.ok(textValues().includes('--%'), 'Battery should gracefully fallback to --%')
+assert.ok(textValues().includes('-- m'), 'Altitude should gracefully fallback to -- m')
 
 // Verify firmware-native Distance TEXT_IMG binding (DATA_TYPE.DISTANCE)
 const distWidget = createdWidgets.find(
@@ -351,6 +364,7 @@ mockState.stress = 32
 mockState.hrLast = 64
 mockState.steps = 8940
 mockState.battery = 18 // low battery test
+mockState.altitude = 1240.4
 delegate.props.resume_call()
 
 const liveTexts = textValues()
@@ -358,18 +372,19 @@ assert.ok(liveTexts.includes('32'), 'Stress should update to 32')
 assert.ok(liveTexts.includes('64 bpm'), 'Heart rate should update to 64 bpm')
 assert.ok(liveTexts.includes('8,940'), 'Steps should format as 8,940')
 assert.ok(liveTexts.includes('18%'), 'Battery should update to 18%')
+assert.ok(liveTexts.includes('1,240 m'), 'Altitude should format as 1,240 m')
 
 // 4. Verify interactive touch zones
 const imgClicks = createdWidgets.filter((w) => w.widgetType === 'IMG_CLICK')
 assert.ok(imgClicks.length >= 7, `Expected >= 7 native IMG_CLICK touch zones, found ${imgClicks.length}`)
 
 const routerClickWidgets = createdWidgets.filter((w) => typeof w.listeners.CLICK_UP === 'function')
-assert.equal(routerClickWidgets.length, 2, 'Expected 2 router click zones (Calendar + Settings)')
+assert.equal(routerClickWidgets.length, 3, 'Expected 3 router click zones (Calendar + Altimeter + Settings)')
 for (const rw of routerClickWidgets) rw.listeners.CLICK_UP()
 assert.deepEqual(
   launchedApps.map((a) => a.appId),
-  [9001, 9002],
-  'Router click zones should launch Calendar and Settings native apps'
+  [9001, 9003, 9002],
+  'Router click zones should launch Calendar, Altimeter, and Settings native apps'
 )
 
 // 5. Verify pause_call stops seconds timer and live HR listener
