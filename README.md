@@ -2,7 +2,7 @@
 
 Watchface Zepp OS minimale ad alto contrasto per **Amazfit T-Rex 3 Pro 48mm** (display circolare AMOLED `480×480`, Zepp OS 5.0 / API Level `4.2`), progettata nello stile **`@isoipse_minimal_nero`**.
 
-| Modalità Normale (`480×480`) | Always-On Display (`OPR < 4%`) |
+| Modalità Normale (`480×480`) | Always-On Display (`OPR < 3%`) |
 | :---: | :---: |
 | ![Normal Preview](docs/preview-normal.png) | ![AOD Preview](docs/preview-aod.png) |
 
@@ -17,7 +17,7 @@ Watchface Zepp OS minimale ad alto contrasto per **Amazfit T-Rex 3 Pro 48mm** (d
 </p>
 
 > **Payload codificato:** `zpkd1://raw.githubusercontent.com/itsAlan07/ThroughTheMountains/v0.1/dist/ThroughTheMountains-v0.1.zpk`
-> (Pacchetto `.zpk` compilato con Zeus CLI `v1.10.3` / `zpm v3.5.0` per i `deviceSource` ufficiali del T-Rex 3 Pro 48mm: `10551552`, `10551553`, `10551555`.)
+> (Pacchetto `.zpk` da `165 KB` compilato con Zeus CLI `v1.10.3` / `zpm v3.5.0` per i `deviceSource` ufficiali del T-Rex 3 Pro 48mm: `10551552`, `10551553`, `10551555`.)
 
 ### Passaggi su Zepp App (Android / iOS)
 
@@ -50,10 +50,11 @@ zeus preview --target "Amazfit T-Rex 3 Pro (48mm)"
 
 ## Stile Visivo (`@isoipse_minimal_nero`)
 
-- **Sfondo & Topografia**: nero profondo `#050505` con isoipse alpine procedurali anti-aliased in `#1E2022` (e curve direttrici in `#282A2D`), mascherato con angoli trasparenti fuori dal cerchio utile (`r = 238 px`, margine safe-area `2 px`).
-- **Ghiera Perimetrale Tecnica**: 60 tacche radiali con accenti cardinali arancio-rossi `#E05A2B` e triangoli di riferimento a ore 3 e 9.
-- **Tipografia Centrale**: data compatta localizzata (es. `GIO 17 DIC` senza icona calendario né testi superflui), ora digitale `HH:MM` ad alto contrasto `#FFFFFF` con kerning ottico dinamico e secondi `SS` affiancati in `#E05A2B`.
-- **AOD Essenziale a Basso Consumo**: sfondo nero puro `#000000`, zero secondi, cifre vuote ad alto contrasto (`#B4B4B4` con due punti `#B84A24`) verificate programmaticamente a **3.16% OPR** (`10:09`) e **3.84% OPR** nel caso peggiore (`88:88`) — ben al di sotto della soglia massima Zepp del `10%`.
+- **Sfondo & Topografia**: quadrante aperto nero profondo `#050505` con isoipse alpine sottili `#1D1F21`/`#26292C` estese fino al bordo circolare (inclusi segmenti tratteggiati in basso) e angoli trasparenti fuori dal cerchio utile (`r = 238 px`).
+- **Ghiera Perimetrale Tecnica**: 120 tacche di precisione ogni `3°`, 8 indici orari argento `#8E9296`, 4 barre cardinali rosso-arancio `#DD3E3B` (ore 12/3/6/9) e marcatori cardinali `W` / `E` ruotati in ambra `#D98A3E`.
+- **Archi Minimal & Quadranti**: arco superiore `STRESS` e arco inferiore `HYBRID CHARGE` con etichette curvate lungo la circonferenza e progress bar argento-bianco `#CACCCA` su traccia `#303235`; blocchi laterali sfalsati lungo la curvatura con icone alba/tramonto ambrate `#EE9531` e cuore rosso `#D42730`.
+- **Tipografia Centrale**: data spaziata bianca (es. `GIO 17 DIC` senza icona calendario né testi superflui), ora digitale condensata semi-arrotondata `HH:MM` (`74 px`, `#FFFFFF`) con kerning ottico dinamico, due punti quadrati bianchi e secondi `SS` affiancati in `#FFFFFF`.
+- **AOD Essenziale a Basso Consumo**: sfondo nero puro `#000000`, zero secondi, cifre vuote continue ad alto contrasto (`#B6B6B6`) verificate programmaticamente a **2.33% OPR** (`17:08`) e **2.90% OPR** nel caso peggiore (`88:88`) — ben al di sotto della soglia massima Zepp del `10%`.
 
 ---
 

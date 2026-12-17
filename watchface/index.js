@@ -1,7 +1,7 @@
 /**
  * ThroughTheMountains v0.1 — Zepp OS Watchface Entry Point
  * Target : Amazfit T-Rex 3 Pro 48mm (480x480 circular AMOLED, API_LEVEL 4.2 / Zepp OS 5.0)
- * Style  : @isoipse_minimal_nero
+ * Style  : @isoipse_minimal_nero (1:1 matched to reference)
  */
 
 import {
@@ -22,7 +22,7 @@ function buildNormalLayer() {
     secNormal: [],
   }
 
-  // 1. Pre-rendered matte black (#050505) + topographic isoipse (#1E2022) + technical bezel
+  // 1. Pre-rendered @isoipse_minimal_nero background (isoipse, 120-tick bezel, W/E, curved STRESS & HYBRID CHARGE)
   createWidget(W.IMG, {
     x: 0,
     y: 0,
@@ -32,44 +32,33 @@ function buildNormalLayer() {
     show_level: SHOW_LEVEL.ONLY_NORMAL,
   })
 
-  // 2. Top Arc — Stress (Track + Live Progress Arc + Label + Value)
+  // 2. Top Arc — Stress (Track + Live Silver-White Progress Arc + Numeric Readout beside curved STRESS)
   createWidget(W.ARC_PROGRESS, {
     ...ARCS.STRESS,
-    color: COLORS.TRACK,
+    color: COLORS.ARC_TRACK,
     level: 100,
     show_level: SHOW_LEVEL.ONLY_NORMAL,
   })
 
   refs.stressArc = createWidget(W.ARC_PROGRESS, {
     ...ARCS.STRESS,
-    color: COLORS.ACCENT,
+    color: COLORS.ARC_FILL,
     level: 0,
-    show_level: SHOW_LEVEL.ONLY_NORMAL,
-  })
-
-  createWidget(W.TEXT, {
-    ...LAYOUT.STRESS_LABEL,
-    text: 'STRESS',
-    text_size: 13,
-    color: COLORS.MID_GRAY,
-    align_h: ALIGN.CENTER_H,
-    align_v: ALIGN.CENTER_V,
-    text_style: TEXT_STYLE.NONE,
     show_level: SHOW_LEVEL.ONLY_NORMAL,
   })
 
   refs.stressText = createWidget(W.TEXT, {
     ...LAYOUT.STRESS_VALUE,
     text: '--',
-    text_size: 22,
+    text_size: 17,
     color: COLORS.WHITE,
-    align_h: ALIGN.CENTER_H,
+    align_h: ALIGN.LEFT,
     align_v: ALIGN.CENTER_V,
     text_style: TEXT_STYLE.NONE,
     show_level: SHOW_LEVEL.ONLY_NORMAL,
   })
 
-  // 3. Upper-Left Block — Current Temperature + Daily Min / Max (firmware-native Weather data_type)
+  // 3. Upper-Left Block — Current Temperature (°C/°F) + Daily Min / Max (▼ min° ▲ max°)
   createWidget(W.IMG, {
     ...LAYOUT.TEMP_ICON,
     src: ICONS.THERMO,
@@ -79,15 +68,15 @@ function buildNormalLayer() {
   createWidget(W.TEXT_IMG, {
     ...LAYOUT.TEMP_CUR,
     type: DATA_TYPE.WEATHER_CURRENT,
-    font_array: FONTS.MD.digits,
-    negative_image: FONTS.MD.minus,
-    unit_sc: FONTS.MD.deg,
-    unit_tc: FONTS.MD.deg,
-    unit_en: FONTS.MD.deg,
-    imperial_unit_sc: FONTS.MD.deg,
-    imperial_unit_tc: FONTS.MD.deg,
-    imperial_unit_en: FONTS.MD.deg,
-    invalid_image: FONTS.MD.dash,
+    font_array: FONTS.TEMP.digits,
+    negative_image: FONTS.TEMP.minus,
+    unit_sc: FONTS.TEMP.degC,
+    unit_tc: FONTS.TEMP.degC,
+    unit_en: FONTS.TEMP.degC,
+    imperial_unit_sc: FONTS.TEMP.degF,
+    imperial_unit_tc: FONTS.TEMP.degF,
+    imperial_unit_en: FONTS.TEMP.degF,
+    invalid_image: FONTS.TEMP.dash,
     h_space: 1,
     align_h: ALIGN.LEFT,
     show_level: SHOW_LEVEL.ONLY_NORMAL,
@@ -102,28 +91,17 @@ function buildNormalLayer() {
   createWidget(W.TEXT_IMG, {
     ...LAYOUT.TEMP_MIN_VAL,
     type: DATA_TYPE.WEATHER_LOW,
-    font_array: FONTS.SM.digits,
-    negative_image: FONTS.SM.minus,
-    unit_sc: FONTS.SM.deg,
-    unit_tc: FONTS.SM.deg,
-    unit_en: FONTS.SM.deg,
-    imperial_unit_sc: FONTS.SM.deg,
-    imperial_unit_tc: FONTS.SM.deg,
-    imperial_unit_en: FONTS.SM.deg,
-    invalid_image: FONTS.SM.dash,
-    h_space: 1,
+    font_array: FONTS.MINMAX.digits,
+    negative_image: FONTS.MINMAX.minus,
+    unit_sc: FONTS.MINMAX.deg,
+    unit_tc: FONTS.MINMAX.deg,
+    unit_en: FONTS.MINMAX.deg,
+    imperial_unit_sc: FONTS.MINMAX.deg,
+    imperial_unit_tc: FONTS.MINMAX.deg,
+    imperial_unit_en: FONTS.MINMAX.deg,
+    invalid_image: FONTS.MINMAX.dash,
+    h_space: 0,
     align_h: ALIGN.LEFT,
-    show_level: SHOW_LEVEL.ONLY_NORMAL,
-  })
-
-  createWidget(W.TEXT, {
-    ...LAYOUT.TEMP_SLASH,
-    text: '/',
-    text_size: 16,
-    color: COLORS.MID_GRAY,
-    align_h: ALIGN.CENTER_H,
-    align_v: ALIGN.CENTER_V,
-    text_style: TEXT_STYLE.NONE,
     show_level: SHOW_LEVEL.ONLY_NORMAL,
   })
 
@@ -136,21 +114,32 @@ function buildNormalLayer() {
   createWidget(W.TEXT_IMG, {
     ...LAYOUT.TEMP_MAX_VAL,
     type: DATA_TYPE.WEATHER_HIGH,
-    font_array: FONTS.SM_HI.digits,
-    negative_image: FONTS.SM_HI.minus,
-    unit_sc: FONTS.SM_HI.deg,
-    unit_tc: FONTS.SM_HI.deg,
-    unit_en: FONTS.SM_HI.deg,
-    imperial_unit_sc: FONTS.SM_HI.deg,
-    imperial_unit_tc: FONTS.SM_HI.deg,
-    imperial_unit_en: FONTS.SM_HI.deg,
-    invalid_image: FONTS.SM_HI.dash,
-    h_space: 1,
+    font_array: FONTS.MINMAX.digits,
+    negative_image: FONTS.MINMAX.minus,
+    unit_sc: FONTS.MINMAX.deg,
+    unit_tc: FONTS.MINMAX.deg,
+    unit_en: FONTS.MINMAX.deg,
+    imperial_unit_sc: FONTS.MINMAX.deg,
+    imperial_unit_tc: FONTS.MINMAX.deg,
+    imperial_unit_en: FONTS.MINMAX.deg,
+    invalid_image: FONTS.MINMAX.dash,
+    h_space: 0,
     align_h: ALIGN.LEFT,
     show_level: SHOW_LEVEL.ONLY_NORMAL,
   })
 
-  // 4. Upper-Right Block — Sunrise & Sunset (icons + firmware-native HH:MM times)
+  // 4. Upper-Right Block — Sunrise & Sunset (time RIGHT-aligned on left, amber icon on right)
+  createWidget(W.TEXT_IMG, {
+    ...LAYOUT.SUNRISE_VAL,
+    type: DATA_TYPE.SUN_RISE,
+    font_array: FONTS.SUN.digits,
+    dot_image: FONTS.SUN.colon,
+    invalid_image: FONTS.SUN.dashTime,
+    h_space: 0,
+    align_h: ALIGN.RIGHT,
+    show_level: SHOW_LEVEL.ONLY_NORMAL,
+  })
+
   createWidget(W.IMG, {
     ...LAYOUT.SUNRISE_ICON,
     src: ICONS.SUNRISE,
@@ -158,13 +147,13 @@ function buildNormalLayer() {
   })
 
   createWidget(W.TEXT_IMG, {
-    ...LAYOUT.SUNRISE_VAL,
-    type: DATA_TYPE.SUN_RISE,
-    font_array: FONTS.SM_HI.digits,
-    dot_image: FONTS.SM_HI.colon,
-    invalid_image: FONTS.SM_HI.dashTime,
-    h_space: 1,
-    align_h: ALIGN.LEFT,
+    ...LAYOUT.SUNSET_VAL,
+    type: DATA_TYPE.SUN_SET,
+    font_array: FONTS.SUN.digits,
+    dot_image: FONTS.SUN.colon,
+    invalid_image: FONTS.SUN.dashTime,
+    h_space: 0,
+    align_h: ALIGN.RIGHT,
     show_level: SHOW_LEVEL.ONLY_NORMAL,
   })
 
@@ -174,58 +163,46 @@ function buildNormalLayer() {
     show_level: SHOW_LEVEL.ONLY_NORMAL,
   })
 
-  createWidget(W.TEXT_IMG, {
-    ...LAYOUT.SUNSET_VAL,
-    type: DATA_TYPE.SUN_SET,
-    font_array: FONTS.SM.digits,
-    dot_image: FONTS.SM.colon,
-    invalid_image: FONTS.SM.dashTime,
-    h_space: 1,
-    align_h: ALIGN.LEFT,
-    show_level: SHOW_LEVEL.ONLY_NORMAL,
-  })
-
-  // 5. Central Band — Clean Date above Large Digital HH:MM + Smaller SS
+  // 5. Central Band — Spaced Crisp White Date above Tall Condensed HH:MM + White SS
   refs.dateNormal = createWidget(W.TEXT, {
     ...LAYOUT.DATE,
     text: '-- ---',
-    text_size: 19,
-    color: COLORS.LIGHT_GRAY,
+    text_size: 18,
+    char_space: 2,
+    color: COLORS.WHITE,
     align_h: ALIGN.CENTER_H,
     align_v: ALIGN.CENTER_V,
     text_style: TEXT_STYLE.NONE,
     show_level: SHOW_LEVEL.ONLY_NORMAL,
   })
 
-  // 5 optically kerned sprite slots: [H1, H2, ':', M1, M2]
   for (let i = 0; i < 5; i++) {
     refs.clockNormal.push(
       createWidget(W.IMG, {
         x: 0,
         y: LAYOUT.CLOCK_Y,
-        w: 64,
-        h: 82,
+        w: 58,
+        h: 74,
         src: i === 2 ? 'clock/colon.png' : 'clock/0.png',
         show_level: SHOW_LEVEL.ONLY_NORMAL,
       })
     )
   }
 
-  // 2 smaller seconds sprite slots: [S1, S2]
   for (let i = 0; i < 2; i++) {
     refs.secNormal.push(
       createWidget(W.IMG, {
-        x: 340 + i * 18,
+        x: 358 + i * 20,
         y: LAYOUT.SEC_Y,
         w: 20,
-        h: 28,
+        h: 27,
         src: 'clock/sec/0.png',
         show_level: SHOW_LEVEL.ONLY_NORMAL,
       })
     )
   }
 
-  // 6. Lower-Left Block — Daily Distance & Daily Steps
+  // 6. Lower-Left Block — Daily Distance (KM/MI) & Daily Steps
   createWidget(W.IMG, {
     ...LAYOUT.DIST_ICON,
     src: ICONS.DISTANCE,
@@ -234,8 +211,8 @@ function buildNormalLayer() {
 
   refs.distanceText = createWidget(W.TEXT, {
     ...LAYOUT.DIST_VAL,
-    text: '-- km',
-    text_size: 20,
+    text: '-- KM',
+    text_size: 16,
     color: COLORS.WHITE,
     align_h: ALIGN.LEFT,
     align_v: ALIGN.CENTER_V,
@@ -252,27 +229,38 @@ function buildNormalLayer() {
   refs.stepsText = createWidget(W.TEXT, {
     ...LAYOUT.STEPS_VAL,
     text: '--',
-    text_size: 20,
-    color: COLORS.LIGHT_GRAY,
+    text_size: 16,
+    color: COLORS.WHITE,
     align_h: ALIGN.LEFT,
     align_v: ALIGN.CENTER_V,
     text_style: TEXT_STYLE.NONE,
     show_level: SHOW_LEVEL.ONLY_NORMAL,
   })
 
-  // 7. Lower-Right Block — Current Heart Rate & Battery Level
+  // 7. Lower-Right Block — Current Heart Rate (BPM + crimson heart) & Battery (% + vertical battery)
+  refs.hrText = createWidget(W.TEXT, {
+    ...LAYOUT.HR_VAL,
+    text: '-- BPM',
+    text_size: 16,
+    color: COLORS.WHITE,
+    align_h: ALIGN.RIGHT,
+    align_v: ALIGN.CENTER_V,
+    text_style: TEXT_STYLE.NONE,
+    show_level: SHOW_LEVEL.ONLY_NORMAL,
+  })
+
   createWidget(W.IMG, {
     ...LAYOUT.HR_ICON,
     src: ICONS.HEART,
     show_level: SHOW_LEVEL.ONLY_NORMAL,
   })
 
-  refs.hrText = createWidget(W.TEXT, {
-    ...LAYOUT.HR_VAL,
-    text: '-- bpm',
-    text_size: 20,
+  refs.batteryText = createWidget(W.TEXT, {
+    ...LAYOUT.BATT_VAL,
+    text: '--%',
+    text_size: 16,
     color: COLORS.WHITE,
-    align_h: ALIGN.LEFT,
+    align_h: ALIGN.RIGHT,
     align_v: ALIGN.CENTER_V,
     text_style: TEXT_STYLE.NONE,
     show_level: SHOW_LEVEL.ONLY_NORMAL,
@@ -284,53 +272,21 @@ function buildNormalLayer() {
     show_level: SHOW_LEVEL.ONLY_NORMAL,
   })
 
-  refs.batteryText = createWidget(W.TEXT, {
-    ...LAYOUT.BATT_VAL,
-    text: '--%',
-    text_size: 20,
-    color: COLORS.LIGHT_GRAY,
-    align_h: ALIGN.LEFT,
-    align_v: ALIGN.CENTER_V,
-    text_style: TEXT_STYLE.NONE,
-    show_level: SHOW_LEVEL.ONLY_NORMAL,
-  })
-
-  // 8. Bottom Arc — Hybrid Charge (Firmware-native BIO_CHARGE on API 4.2, fallback READINESS)
+  // 8. Bottom Arc — Hybrid Charge (curved '[icon] HYBRID CHARGE' baked in bg.png + live firmware-bound progress arc)
   const hybridChargeType =
     DATA_TYPE.BIO_CHARGE !== undefined ? DATA_TYPE.BIO_CHARGE : DATA_TYPE.READINESS
 
   createWidget(W.ARC_PROGRESS, {
     ...ARCS.HYBRID_CHARGE,
-    color: COLORS.TRACK,
+    color: COLORS.ARC_TRACK,
     level: 100,
     show_level: SHOW_LEVEL.ONLY_NORMAL,
   })
 
   createWidget(W.ARC_PROGRESS, {
     ...ARCS.HYBRID_CHARGE,
-    color: COLORS.ACCENT,
+    color: COLORS.ARC_FILL,
     type: hybridChargeType,
-    show_level: SHOW_LEVEL.ONLY_NORMAL,
-  })
-
-  createWidget(W.TEXT_IMG, {
-    ...LAYOUT.HYBRID_VALUE,
-    type: hybridChargeType,
-    font_array: FONTS.MD.digits,
-    invalid_image: FONTS.MD.dash,
-    h_space: 1,
-    align_h: ALIGN.CENTER_H,
-    show_level: SHOW_LEVEL.ONLY_NORMAL,
-  })
-
-  createWidget(W.TEXT, {
-    ...LAYOUT.HYBRID_LABEL,
-    text: 'HYBRID CHARGE',
-    text_size: 12,
-    color: COLORS.MID_GRAY,
-    align_h: ALIGN.CENTER_H,
-    align_v: ALIGN.CENTER_V,
-    text_style: TEXT_STYLE.NONE,
     show_level: SHOW_LEVEL.ONLY_NORMAL,
   })
 
@@ -338,11 +294,12 @@ function buildNormalLayer() {
 }
 
 function buildAodLayer(refs) {
-  // Essential low-power AOD: pure black AMOLED canvas (no bg), date + hollow HH:MM (< 4% OPR).
+  // Essential low-power AOD: pure black AMOLED canvas, spaced date + closed hollow HH:MM (< 3% OPR).
   refs.dateAod = createWidget(W.TEXT, {
     ...LAYOUT.DATE,
     text: '-- ---',
-    text_size: 19,
+    text_size: 18,
+    char_space: 2,
     color: COLORS.AOD_DATE,
     align_h: ALIGN.CENTER_H,
     align_v: ALIGN.CENTER_V,
@@ -356,8 +313,8 @@ function buildAodLayer(refs) {
       createWidget(W.IMG, {
         x: 0,
         y: LAYOUT.CLOCK_Y,
-        w: 64,
-        h: 82,
+        w: 58,
+        h: 74,
         src: i === 2 ? 'clock_aod/colon.png' : 'clock_aod/0.png',
         show_level: SHOW_LEVEL.ONLY_AOD,
       })
@@ -378,7 +335,6 @@ WatchFace({
     this.sensorController = createSensorController(refs)
     this.sensorController.init()
 
-    // Lifecycle delegate pauses live second timer & live HR when screen sleeps or user navigates away
     createWidget(W.WIDGET_DELEGATE, {
       resume_call: () => {
         if (this.sensorController) this.sensorController.onResume()
