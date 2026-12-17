@@ -51,7 +51,7 @@ zeus preview --target "Amazfit T-Rex 3 Pro (48mm)"
 ## Stile Visivo (`@isoipse_minimal_nero`)
 
 - **Sfondo & Topografia**: nero profondo `#050505` con isoipse alpine procedurali anti-aliased in `#1E2022` (e curve direttrici in `#282A2D`), mascherato con angoli trasparenti fuori dal cerchio utile (`r = 238 px`, margine safe-area `2 px`).
-- **Ghiera Perimetrale Tecnica**: 60 tacche radiali con accenti cardinali arancio-rossi `#E05A2B` e triangoli di riferimento a ore 3 e 9.
+- **Ghiera Bussola in Tempo Reale**: al posto delle tacche ore/minuti, una bussola perimetrale (tacche ogni 5°, `N` arancio-rosso `#E05A2B`, `E/S/W` bianchi, `NE/SE/SW/NW` grigi) che ruota live con il sensore `Compass`: la `N` punta sempre al Nord reale e la direzione verso cui sei rivolto si legge sotto il triangolino fisso arancio a ore 12. Attiva solo a schermo acceso (si ferma in AOD / pausa per risparmiare batteria). Se la bussola non è calibrata resta orientata a Nord finché non viene calibrata (app Bussola dell'orologio).
 - **Tipografia Centrale**: data compatta localizzata (es. `GIO 17 DIC` senza icona calendario né testi superflui), ora digitale `HH:MM` ad alto contrasto `#FFFFFF` con kerning ottico dinamico e secondi `SS` affiancati in `#E05A2B`.
 - **AOD Essenziale a Basso Consumo**: sfondo nero puro `#000000`, zero secondi, cifre vuote ad alto contrasto (`#B4B4B4` con due punti `#B84A24`) verificate programmaticamente a **3.16% OPR** (`10:09`) e **3.84% OPR** nel caso peggiore (`88:88`) — ben al di sotto della soglia massima Zepp del `10%`.
 
@@ -67,7 +67,8 @@ zeus preview --target "Amazfit T-Rex 3 Pro (48mm)"
 | **Centro** | Data + `HH:MM` + `SS` | `@zos/sensor` `Time` (12h/24h, lingua via `hmSetting.getLanguage()`) | `-- ---` |
 | **In basso a sinistra** | Distanza giornaliera + Passi | `TEXT_IMG` (`data_type.DISTANCE`, auto `km`/`mi`) + `@zos/sensor` `Step` | `-- km` / `--` |
 | **In basso a destra** | Frequenza cardiaca + Batteria | `@zos/sensor` `HeartRate` (`getLast`/`onCurrentChange`) + `Battery` | `-- bpm` / `--%` (icona arancio `≤ 20%`) |
-| **Arco Inferiore** | Hybrid Charge (0–100) + arco | `data_type.BIO_CHARGE` (API 4.2, fallback `READINESS`) su `TEXT_IMG` + `ARC_PROGRESS` | `--` |
+| **Arco Inferiore** | Hybrid Charge (0–100) + arco | `data_type.BIO_CHARGE` (risolto per-chiave da `@zos/ui` **o** `hmUI.data_type`, fallback `READINESS`) su `TEXT_IMG` + `IMG_LEVEL` (21 frame d'arco) | `--` |
+| **Ghiera** | Bussola live | `@zos/sensor` `Compass` (`device:os.compass`), angolo ghiera = `(360 − heading) % 360` | Nord in alto |
 
 > **Ottimizzazione batteria**: tramite `WIDGET_DELEGATE`, il timer dei secondi (`1 Hz`) e il listener continuo `HeartRate.onCurrentChange` vengono sospesi automaticamente in `pause_call` (schermo spento / AOD / cambio schermata) e tutti i listener vengono deregistati in `onDestroy()`.
 

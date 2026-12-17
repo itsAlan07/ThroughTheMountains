@@ -12,7 +12,7 @@ import {
   DATA_TYPE,
   SHOW_LEVEL,
 } from './zos-compat'
-import { ARCS, COLORS, FONTS, ICONS, LAYOUT, SCREEN } from './theme'
+import { ARCS, COLORS, COMPASS, FONTS, HYBRID_LEVEL, ICONS, LAYOUT, SCREEN } from './theme'
 import { createSensorController } from './sensors'
 import { registerTouchActions } from './actions'
 
@@ -29,6 +29,22 @@ function buildNormalLayer() {
     w: SCREEN.W,
     h: SCREEN.H,
     src: 'bg.png',
+    show_level: SHOW_LEVEL.ONLY_NORMAL,
+  })
+
+  // 1b. Live compass bezel (replaces the old static hour/minute ticks). Rotated around the
+  //     screen center by sensors.js from @zos/sensor Compass: angle = (360 - heading) % 360.
+  refs.compassRing = createWidget(W.IMG, {
+    x: 0,
+    y: 0,
+    w: SCREEN.W,
+    h: SCREEN.H,
+    pos_x: 0,
+    pos_y: 0,
+    center_x: SCREEN.CX,
+    center_y: SCREEN.CY,
+    angle: 0,
+    src: COMPASS.src,
     show_level: SHOW_LEVEL.ONLY_NORMAL,
   })
 
@@ -301,7 +317,9 @@ function buildNormalLayer() {
     show_level: SHOW_LEVEL.ONLY_NORMAL,
   })
 
-  // 8. Bottom Arc — Hybrid Charge (Firmware-native BIO_CHARGE on API 4.2, fallback READINESS)
+  // 8. Bottom Arc — Hybrid Charge (firmware-native BIO_CHARGE on API 4.2, fallback READINESS).
+  // ARC_PROGRESS does not support data binding for BIO_CHARGE on the real T-Rex 3 Pro (it stayed
+  // empty), so the progress uses a firmware-bound IMG_LEVEL with 21 pre-rendered arc frames.
   const hybridChargeType =
     DATA_TYPE.BIO_CHARGE !== undefined ? DATA_TYPE.BIO_CHARGE : DATA_TYPE.READINESS
 
@@ -312,22 +330,40 @@ function buildNormalLayer() {
     show_level: SHOW_LEVEL.ONLY_NORMAL,
   })
 
-  createWidget(W.ARC_PROGRESS, {
-    ...ARCS.HYBRID_CHARGE,
-    color: COLORS.ACCENT,
-    type: hybridChargeType,
-    show_level: SHOW_LEVEL.ONLY_NORMAL,
-  })
+  if (hybridChargeType !== undefined) {
+    createWidget(W.IMG_LEVEL, {
+      x: HYBRID_LEVEL.x,
+      y: HYBRID_LEVEL.y,
+      w: HYBRID_LEVEL.w,
+      h: HYBRID_LEVEL.h,
+      image_array: HYBRID_LEVEL.images,
+      image_length: HYBRID_LEVEL.images.length,
+      type: hybridChargeType,
+      show_level: SHOW_LEVEL.ONLY_NORMAL,
+    })
 
-  createWidget(W.TEXT_IMG, {
-    ...LAYOUT.HYBRID_VALUE,
-    type: hybridChargeType,
-    font_array: FONTS.MD.digits,
-    invalid_image: FONTS.MD.dash,
-    h_space: 1,
-    align_h: ALIGN.CENTER_H,
-    show_level: SHOW_LEVEL.ONLY_NORMAL,
-  })
+    createWidget(W.TEXT_IMG, {
+      ...LAYOUT.HYBRID_VALUE,
+      type: hybridChargeType,
+      font_array: FONTS.MD.digits,
+      invalid_image: FONTS.MD.dash,
+      h_space: 1,
+      align_h: ALIGN.CENTER_H,
+      show_level: SHOW_LEVEL.ONLY_NORMAL,
+    })
+  } else {
+    // Firmware without a Hybrid Charge data source: graceful placeholder instead of an empty slot
+    createWidget(W.TEXT, {
+      ...LAYOUT.HYBRID_VALUE,
+      text: '--',
+      text_size: 22,
+      color: COLORS.WHITE,
+      align_h: ALIGN.CENTER_H,
+      align_v: ALIGN.CENTER_V,
+      text_style: TEXT_STYLE.NONE,
+      show_level: SHOW_LEVEL.ONLY_NORMAL,
+    })
+  }
 
   createWidget(W.TEXT, {
     ...LAYOUT.HYBRID_LABEL,

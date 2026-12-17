@@ -195,44 +195,16 @@ def generate_background() -> Image.Image:
         width=2,
     )
 
-    # 60 technical perimeter ticks
-    for i in range(60):
-        deg = i * 6.0  # 0 = 12 o'clock
-        rad = math.radians(deg - 90.0)
-        cos_a, sin_a = math.cos(rad), math.sin(rad)
-
-        is_cardinal = (i % 15 == 0)
-        is_five = (i % 5 == 0)
-
-        if is_cardinal:
-            # Bold orange-red cardinal markers (#E05A2B)
-            r0 = (220 if i in (15, 45) else 222) * ss
-            r1 = 235 * ss
-            x0, y0 = scx + cos_a * r0, scy + sin_a * r0
-            x1, y1 = scx + cos_a * r1, scy + sin_a * r1
-            draw.line([x0, y0, x1, y1], fill=C_ACCENT, width=7)
-
-            # Subtle inner cardinal pointer triangle at 3 & 9 o'clock
-            if i in (15, 45):
-                r_tip = 211 * ss
-                r_base = 217 * ss
-                perp_x, perp_y = -sin_a * 5.5, cos_a * 5.5
-                p_tip = (scx + cos_a * r_tip, scy + sin_a * r_tip)
-                p_b1 = (scx + cos_a * r_base + perp_x, scy + sin_a * r_base + perp_y)
-                p_b2 = (scx + cos_a * r_base - perp_x, scy + sin_a * r_base - perp_y)
-                draw.polygon([p_tip, p_b1, p_b2], fill=C_ACCENT)
-        elif is_five:
-            r0 = 223 * ss
-            r1 = 235 * ss
-            x0, y0 = scx + cos_a * r0, scy + sin_a * r0
-            x1, y1 = scx + cos_a * r1, scy + sin_a * r1
-            draw.line([x0, y0, x1, y1], fill=C_TICK_MAJOR, width=4)
-        else:
-            r0 = 228 * ss
-            r1 = 235 * ss
-            x0, y0 = scx + cos_a * r0, scy + sin_a * r0
-            x1, y1 = scx + cos_a * r1, scy + sin_a * r1
-            draw.line([x0, y0, x1, y1], fill=C_TICK_MINOR, width=2)
+    # v0.1 compass update: the static 60 hour/minute ticks were removed from the background.
+    # The perimeter band (r = 218..236) is now occupied by the live rotating compass ring
+    # (compass_ring.png). Only a fixed #E05A2B lubber line remains at 12 o'clock: it marks
+    # the direction the user is facing (the compass heading is read under this marker).
+    lub_tip = 218 * ss
+    lub_base = 210 * ss
+    draw.polygon(
+        [(scx, scy - lub_tip), (scx - 6 * ss, scy - lub_base), (scx + 6 * ss, scy - lub_base)],
+        fill=C_ACCENT,
+    )
 
     # Structural technical horizontal framing hairlines around central clock band
     for y_line in (174, 306):
@@ -654,6 +626,93 @@ def draw_zepp_arc(
     img.alpha_composite(overlay.resize(img.size, Image.Resampling.LANCZOS))
 
 
+# Bottom Hybrid Charge arc frames for firmware-bound IMG_LEVEL (DATA_TYPE.BIO_CHARGE).
+# ARC_PROGRESS cannot be bound to BIO_CHARGE on Zepp OS 5.0, so the progress is a 21-frame
+# image sequence (0, 5, 10 .. 100 %) that the firmware selects natively.
+HYBRID_BOX = (100, 388, 280, 64)  # x, y, w, h (contains r = 204 arc from 218° to 142°)
+HYBRID_FRAMES = 21
+
+
+def generate_hybrid_frames():
+    out_dir = ASSETS_DIR / "hybrid"
+    out_dir.mkdir(parents=True, exist_ok=True)
+    bx, by, bw, bh = HYBRID_BOX
+    for i in range(HYBRID_FRAMES):
+        level = i * 100.0 / (HYBRID_FRAMES - 1)
+        full = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+        if i > 0:
+            draw_zepp_arc(full, CX, CY, 204, 218, 142, level, 6, C_ACCENT)
+        full.crop((bx, by, bx + bw, by + bh)).save(out_dir / f"{i}.png", optimize=True)
+
+
+def _radial_label(text: str, font: ImageFont.FreeTypeFont, color: tuple, angle_deg: float) -> Image.Image:
+    """Render a label upright, then rotate it so its top faces the bezel edge at angle_deg."""
+    bbox = font.getbbox(text)
+    tw, th = bbox[2] - bbox[0], bbox[3] - bbox[1]
+    pad = 4
+    im = Image.new("RGBA", (tw + pad * 2, th + pad * 2), (0, 0, 0, 0))
+    ImageDraw.Draw(im).text((pad - bbox[0], pad - bbox[1]), text, font=font, fill=color)
+    return im.rotate(-angle_deg, resample=Image.Resampling.BICUBIC, expand=True)
+
+
+def generate_compass_ring() -> Image.Image:
+    """
+    480x480 transparent compass bezel (N at 12 o'clock) rotated at runtime by the live
+    @zos/sensor Compass: widget angle = (360 - heading) % 360 keeps N pointing to real North.
+    Everything is confined to the perimeter band r = 218..236 so the top Stress arc and
+    bottom Hybrid Charge arc (r = 201..207) are never covered in any rotation.
+    """
+    ss = 3
+    sw = W * ss
+    scx = scy = sw / 2.0
+    ring = Image.new("RGBA", (sw, sw), (0, 0, 0, 0))
+    d = ImageDraw.Draw(ring)
+
+    label_r = 226.5
+    cardinals = {0: "N", 90: "E", 180: "S", 270: "W"}
+    inter = {45: "NE", 135: "SE", 225: "SW", 315: "NW"}
+
+    for deg in range(0, 360, 5):
+        # Leave clean gaps for the letters
+        if any(min(abs(deg - c), 360 - abs(deg - c)) < 6 for c in cardinals):
+            continue
+        if any(min(abs(deg - c), 360 - abs(deg - c)) < 5 for c in inter):
+            continue
+        rad = math.radians(deg - 90.0)
+        if deg % 30 == 0:
+            r0, col, wd = 222, (158, 158, 158, 255), 3
+        elif deg % 15 == 0:
+            r0, col, wd = 226, (110, 110, 110, 255), 2
+        else:
+            r0, col, wd = 230, (64, 64, 64, 255), 2
+        r1 = 235
+        d.line(
+            [scx + math.cos(rad) * r0 * ss, scy + math.sin(rad) * r0 * ss,
+             scx + math.cos(rad) * r1 * ss, scy + math.sin(rad) * r1 * ss],
+            fill=col, width=wd * ss,
+        )
+
+    f_card = ImageFont.truetype(FONT_SANS_BOLD, 16 * ss)
+    f_inter = ImageFont.truetype(FONT_SANS_BOLD, 10 * ss)
+    for deg, txt in list(cardinals.items()) + list(inter.items()):
+        is_card = deg in cardinals
+        if txt == "N":
+            col = C_ACCENT
+        elif is_card:
+            col = C_WHITE
+        else:
+            col = C_MID_GRAY
+        lab = _radial_label(txt, f_card if is_card else f_inter, col, deg)
+        rad = math.radians(deg - 90.0)
+        px = scx + math.cos(rad) * label_r * ss
+        py = scy + math.sin(rad) * label_r * ss
+        ring.alpha_composite(lab, (int(round(px - lab.width / 2)), int(round(py - lab.height / 2))))
+
+    ring = ring.resize((W, H), Image.Resampling.LANCZOS)
+    ring.save(ASSETS_DIR / "compass_ring.png", optimize=True)
+    return ring
+
+
 def paste_digit_string(canvas: Image.Image, folder: Path, text: str, x: int, y: int, space: int = 1, align: str = "left"):
     glyphs = []
     for ch in text:
@@ -728,7 +787,7 @@ def render_clock_into(canvas: Image.Image, metrics: dict, time_str: str, sec_str
             sx += metrics["seconds"][sc]["w"] + 1
 
 
-def generate_previews(bg: Image.Image, metrics: dict):
+def generate_previews(bg: Image.Image, metrics: dict, ring: Image.Image = None, preview_heading: float = 0.0):
     """Generate realistic 480x480 Normal & AOD previews + 324x324 icon.png and verify AOD OPR."""
     f_date = ImageFont.truetype(FONT_SANS_BOLD, 19)
     f_label = ImageFont.truetype(FONT_SANS_BOLD, 12)
@@ -738,6 +797,10 @@ def generate_previews(bg: Image.Image, metrics: dict):
     # --- NORMAL PREVIEW (10:09:36) ---
     normal = Image.new("RGBA", (W, H), (0, 0, 0, 0))
     normal.alpha_composite(bg)
+    if ring is not None:
+        # Same math as watchface/sensors.js: ring angle = (360 - heading) % 360 (clockwise)
+        ring_angle = (360.0 - preview_heading) % 360.0
+        normal.alpha_composite(ring.rotate(-ring_angle, resample=Image.Resampling.BICUBIC))
     d = ImageDraw.Draw(normal)
 
     # Top Stress Arc (0° = 12 o'clock, -38° to +38°)
@@ -822,8 +885,11 @@ def main():
     metrics = generate_glyphs()
     print("Generating minimal vector icons...")
     generate_icons()
+    print("Generating live compass ring + Hybrid Charge IMG_LEVEL frames...")
+    ring = generate_compass_ring()
+    generate_hybrid_frames()
     print("Generating Normal & AOD previews + 324x324 icon.png...")
-    generate_previews(bg, metrics)
+    generate_previews(bg, metrics, ring, preview_heading=330.0)
     print("All assets generated successfully!")
 
 

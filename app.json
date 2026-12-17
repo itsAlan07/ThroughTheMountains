@@ -10,14 +10,15 @@
     },
     "icon": "icon.png",
     "vender": "itsAlan07",
-    "description": "Minimal black topographic watchface (@isoipse_minimal_nero) for Amazfit T-Rex 3 Pro 48mm with live biometrics, weather, sun times, Stress and Hybrid Charge arcs."
+    "description": "Minimal black topographic watchface (@isoipse_minimal_nero) for Amazfit T-Rex 3 Pro 48mm with live rotating compass bezel, biometrics, weather, sun times, Stress and Hybrid Charge arcs."
   },
   "permissions": [
     "data:user.hd.heart_rate",
     "data:user.hd.step",
     "data:user.hd.stress",
     "data:user.hd.calorie",
-    "data:user.hd.pai"
+    "data:user.hd.pai",
+    "device:os.compass"
   ],
   "runtime": {
     "apiVersion": {

@@ -45,6 +45,23 @@ export const ARCS = {
   },
 }
 
+// Hybrid Charge progress: firmware-bound IMG_LEVEL (DATA_TYPE.BIO_CHARGE) with 21 pre-rendered
+// arc frames (0..100 % in 5 % steps) cropped to this box. Must match HYBRID_BOX in generate_assets.py.
+export const HYBRID_LEVEL = {
+  x: 100,
+  y: 388,
+  w: 280,
+  h: 64,
+  images: Array.from({ length: 21 }, (_v, i) => `hybrid/${i}.png`),
+}
+
+// Live rotating compass bezel (480x480 transparent ring, N drawn at 12 o'clock)
+export const COMPASS = {
+  src: 'compass_ring.png',
+  // Minimum heading change (degrees) before redrawing the ring — avoids jitter & saves power
+  MIN_STEP_DEG: 2,
+}
+
 // Pre-rendered digit font arrays for firmware-bound TEXT_IMG widgets
 function makeDigitArray(prefix) {
   return [

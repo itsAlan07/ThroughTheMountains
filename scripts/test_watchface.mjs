@@ -27,7 +27,9 @@ const activeListeners = {
   step: 0,
   distance: 0,
   battery: 0,
+  compass: 0,
 }
+let compassRunning = 0
 
 const mockState = {
   hour: 10,
@@ -42,6 +44,7 @@ const mockState = {
   steps: null,
   distance: null,
   battery: null,
+  heading: 'INVALID',
 }
 
 function makeWidgetMock(type, opts = {}) {
@@ -70,6 +73,7 @@ const zosUiMock = {
     IMG: 'IMG',
     TEXT: 'TEXT',
     TEXT_IMG: 'TEXT_IMG',
+    IMG_LEVEL: 'IMG_LEVEL',
     ARC_PROGRESS: 'ARC_PROGRESS',
     IMG_CLICK: 'IMG_CLICK',
     WIDGET_DELEGATE: 'WIDGET_DELEGATE',
@@ -90,13 +94,25 @@ const zosUiMock = {
     DISTANCE: 108,
     HEART: 109,
     BATTERY: 110,
-    BIO_CHARGE: 111,
-    READINESS: 112,
     ALARM_CLOCK: 113,
   },
 }
 
+// Real T-Rex 3 Pro: BIO_CHARGE / READINESS only exposed by the legacy global hmUI.data_type
+globalThis.hmUI = { data_type: { BIO_CHARGE: 111, READINESS: 112 } }
+
 const zosSensorMock = {
+  FREQ_MODE_NORMAL: 1,
+  Compass: class {
+    constructor() { this.cb = null }
+    start() { compassRunning++ }
+    stop() { compassRunning-- }
+    getStatus() { return mockState.heading !== 'INVALID' }
+    getDirectionAngle() { return mockState.heading }
+    setFreqMode() {}
+    onChange(cb) { this.cb = cb; activeListeners.compass++; globalThis.__compassCb = cb }
+    offChange() { activeListeners.compass-- }
+  },
   Time: class {
     getHourFormat() { return 1 }
     getFormatHour() { return mockState.hour }
@@ -201,6 +217,8 @@ Module.registerHooks({
           export const Step = m.Step;
           export const Distance = m.Distance;
           export const Battery = m.Battery;
+          export const Compass = m.Compass;
+          export const FREQ_MODE_NORMAL = m.FREQ_MODE_NORMAL;
         `,
       }
     }
@@ -243,6 +261,37 @@ const distWidget = createdWidgets.find(
 assert.ok(distWidget, 'Daily distance must be bound natively via TEXT_IMG + DATA_TYPE.DISTANCE')
 assert.ok(distWidget.props.dot_image && distWidget.props.unit_en && distWidget.props.imperial_unit_en, 'Distance widget must define dot and km/mi units')
 
+// Verify Hybrid Charge resolves BIO_CHARGE through hmUI fallback and binds IMG_LEVEL + TEXT_IMG
+const hybridLevel = createdWidgets.find((w) => w.widgetType === 'IMG_LEVEL' && w.props.type === 111)
+assert.ok(hybridLevel, 'Hybrid Charge arc must be a firmware-bound IMG_LEVEL with BIO_CHARGE (hmUI fallback)')
+assert.equal(hybridLevel.props.image_array.length, 21, 'Hybrid Charge arc must have 21 frames')
+assert.ok(
+  createdWidgets.find((w) => w.widgetType === 'TEXT_IMG' && w.props.type === 111),
+  'Hybrid Charge value must be bound via TEXT_IMG + BIO_CHARGE'
+)
+assert.ok(
+  !createdWidgets.find((w) => w.widgetType === 'ARC_PROGRESS' && w.props.type !== undefined),
+  'No ARC_PROGRESS should rely on data_type binding'
+)
+
+// Verify compass ring exists, started, and holds North-up while uncalibrated
+const ring = createdWidgets.find((w) => w.props.src === 'compass_ring.png')
+assert.ok(ring, 'Compass ring widget must exist')
+assert.equal(compassRunning, 1, 'Compass must start in active mode')
+assert.equal(ring.props.angle, 0, 'Uncalibrated compass must hold North-up')
+mockState.heading = 90
+globalThis.__compassCb()
+assert.equal(ring.props.angle, 270, 'Heading 90° (facing East) must rotate ring to 270°')
+mockState.heading = 91
+globalThis.__compassCb()
+assert.equal(ring.props.angle, 270, 'Sub-threshold jitter (<2°) must not redraw ring')
+mockState.heading = 'INVALID'
+globalThis.__compassCb()
+assert.equal(ring.props.angle, 270, 'INVALID heading must hold last orientation')
+mockState.heading = 0
+globalThis.__compassCb()
+assert.equal(ring.props.angle, 0, 'Heading 0° must bring N to 12 o\'clock')
+
 // 2. Verify every referenced PNG asset exists on disk
 const assetPaths = new Set()
 for (const w of createdWidgets) {
@@ -251,6 +300,9 @@ for (const w of createdWidgets) {
   }
   if (Array.isArray(w.props.font_array)) {
     for (const p of w.props.font_array) assetPaths.add(p)
+  }
+  if (Array.isArray(w.props.image_array)) {
+    for (const p of w.props.image_array) assetPaths.add(p)
   }
 }
 for (const rel of assetPaths) {
@@ -291,6 +343,10 @@ assert.deepEqual(
 delegate.props.pause_call()
 assert.equal(activeTimers, 0, 'Seconds timer must stop on pause_call')
 assert.equal(activeListeners.hrCurrent, 0, 'Live HR listener must stop on pause_call')
+assert.equal(compassRunning, 0, 'Compass must stop on pause_call')
+assert.equal(activeListeners.compass, 0, 'Compass listener must be removed on pause_call')
+delegate.props.resume_call()
+assert.equal(compassRunning, 1, 'Compass must restart on resume_call')
 
 // 6. Verify onDestroy cleans up ALL sensor listeners
 watchfaceConfig.onDestroy()
@@ -298,6 +354,7 @@ for (const [k, count] of Object.entries(activeListeners)) {
   assert.equal(count, 0, `Sensor listener leak detected for ${k}: ${count}`)
 }
 assert.equal(activeTimers, 0, 'Timer leak detected after onDestroy')
+assert.equal(compassRunning, 0, 'Compass must be stopped after onDestroy')
 
 console.log(
   `ALL WATCHFACE RUNTIME CHECKS PASSED (${createdWidgets.length} widgets, ${assetPaths.size} verified assets, ${imgClicks.length + routerClickWidgets.length} interactive touch zones, 0 leaks)`

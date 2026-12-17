@@ -7,12 +7,14 @@
  *   - HeartRate  : last & live BPM (continuous listener paused on screen-off to save battery)
  *   - Step       : daily step count with thousands separator
  *   - Battery    : battery percentage + low-battery accent icon switch (<= 20%)
+ *   - Compass    : live heading (device:os.compass) rotating the perimeter compass bezel.
+ *                  Started only while the screen is active (init/resume), stopped on pause/destroy.
  *
  * Firmware-bound watchface data_type widgets (bound in watchface/index.js):
  *   - DISTANCE                                     : daily distance (auto km/mi + decimal dot via firmware)
  *   - WEATHER_CURRENT / WEATHER_LOW / WEATHER_HIGH : real-time synced temp + daily min/max
  *   - SUN_RISE / SUN_SET                           : daily sunrise & sunset times (HH:MM)
- *   - BIO_CHARGE (fallback READINESS)              : Hybrid Charge / BioCharge 0..100 + bottom arc
+ *   - BIO_CHARGE (fallback READINESS)              : Hybrid Charge 0..100 (TEXT_IMG) + bottom arc (IMG_LEVEL)
  */
 
 import {
@@ -22,7 +24,7 @@ import {
   startInterval,
   stopInterval,
 } from './zos-compat'
-import { ARCS, COLORS, ICONS, LAYOUT, LOCALE_DATES, SCREEN } from './theme'
+import { ARCS, COLORS, COMPASS, ICONS, LAYOUT, LOCALE_DATES, SCREEN } from './theme'
 import { GLYPH_METRICS } from './metrics.generated'
 
 function pad2(n) {
@@ -47,6 +49,9 @@ export function createSensorController(widgets) {
     hrSensor: null,
     stepSensor: null,
     batterySensor: null,
+    compass: null,
+    isCompassActive: false,
+    ringAngle: 0,
     secTimer: null,
     isLiveHrAttached: false,
     lastMinuteKey: '',
@@ -274,6 +279,67 @@ export function createSensorController(widgets) {
     }
   }
 
+  /**
+   * Compass heading -> bezel rotation.
+   * getDirectionAngle() = clockwise angle of the watch 12 o'clock relative to true North.
+   * Rotating the ring (N drawn at 12 o'clock) by (360 - heading) keeps N pointing North and
+   * brings the facing direction under the fixed lubber marker at 12 o'clock.
+   */
+  function applyCompassAngle(force = false) {
+    if (!widgets.compassRing || !state.compass) return
+    let heading = null
+    try {
+      const v = state.compass.getDirectionAngle()
+      if (typeof v === 'number' && Number.isFinite(v)) heading = v
+    } catch (_e) {}
+    if (heading === null) return // 'INVALID' (not calibrated): hold last orientation
+
+    const target = (360 - (Math.round(heading) % 360)) % 360
+    let delta = Math.abs(target - state.ringAngle)
+    if (delta > 180) delta = 360 - delta
+    if (!force && delta < COMPASS.MIN_STEP_DEG) return
+
+    state.ringAngle = target
+    widgets.compassRing.setProperty(PROP.MORE, {
+      x: 0,
+      y: 0,
+      w: SCREEN.W,
+      h: SCREEN.H,
+      pos_x: 0,
+      pos_y: 0,
+      center_x: SCREEN.CX,
+      center_y: SCREEN.CY,
+      src: COMPASS.src,
+      angle: target,
+    })
+  }
+
+  function startCompass() {
+    if (!state.compass || state.isCompassActive) return
+    try {
+      if (typeof state.compass.setFreqMode === 'function' && sensorsApi.FREQ_MODE_NORMAL !== undefined) {
+        state.compass.setFreqMode(sensorsApi.FREQ_MODE_NORMAL)
+      }
+    } catch (_e) {}
+    try {
+      state.compass.onChange(state.callbacks.onCompass)
+      state.compass.start()
+      state.isCompassActive = true
+      applyCompassAngle(true)
+    } catch (_e) {}
+  }
+
+  function stopCompass() {
+    if (!state.compass || !state.isCompassActive) return
+    try {
+      state.compass.offChange(state.callbacks.onCompass)
+    } catch (_e) {}
+    try {
+      state.compass.stop()
+    } catch (_e) {}
+    state.isCompassActive = false
+  }
+
   function startActivePolling() {
     if (!state.secTimer) {
       state.secTimer = startInterval(1000, () => updateTime(false))
@@ -289,9 +355,11 @@ export function createSensorController(widgets) {
         state.isLiveHrAttached = true
       } catch (_e) {}
     }
+    startCompass()
   }
 
   function stopActivePolling() {
+    stopCompass()
     if (state.secTimer) {
       stopInterval(state.secTimer)
       state.secTimer = null
@@ -323,6 +391,7 @@ export function createSensorController(widgets) {
     state.hrSensor = safeNew(sensorsApi.HeartRate)
     state.stepSensor = safeNew(sensorsApi.Step)
     state.batterySensor = safeNew(sensorsApi.Battery)
+    state.compass = safeNew(sensorsApi.Compass)
 
     state.callbacks.onPerMinute = () => updateTime(true)
     state.callbacks.onStress = () => updateStress()
@@ -330,6 +399,7 @@ export function createSensorController(widgets) {
     state.callbacks.onHrCurrent = () => updateHeartRate(true)
     state.callbacks.onStep = () => updateSteps()
     state.callbacks.onBattery = () => updateBattery()
+    state.callbacks.onCompass = () => applyCompassAngle(false)
 
     try {
       if (state.timeSensor && typeof state.timeSensor.onPerMinute === 'function') {

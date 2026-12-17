@@ -18,7 +18,35 @@ export const PROP = ui.prop || legacyUi.prop || {}
 export const ALIGN = ui.align || legacyUi.align || {}
 export const TEXT_STYLE = ui.text_style || legacyUi.text_style || {}
 export const EVENT = ui.event || legacyUi.event || {}
-export const DATA_TYPE = ui.data_type || legacyUi.data_type || {}
+
+/**
+ * Per-key data_type resolution.
+ * On the real T-Rex 3 Pro the `@zos/ui` data_type table does not expose every firmware
+ * constant (e.g. BIO_CHARGE / Hybrid Charge), while the legacy global `hmUI.data_type`
+ * does. The old `ui.data_type || hmUI.data_type` never fell back because the first object
+ * is truthy, so BIO_CHARGE resolved to `undefined` and the widgets stayed empty.
+ */
+export function resolveDataType(key) {
+  try {
+    if (zosUi && zosUi.data_type && zosUi.data_type[key] !== undefined) return zosUi.data_type[key]
+  } catch (_e) {}
+  try {
+    if (typeof hmUI !== 'undefined' && hmUI.data_type && hmUI.data_type[key] !== undefined) {
+      return hmUI.data_type[key]
+    }
+  } catch (_e) {}
+  return undefined
+}
+
+const DATA_TYPE_KEYS = [
+  'WEATHER_CURRENT', 'WEATHER_LOW', 'WEATHER_HIGH', 'SUN_RISE', 'SUN_SET', 'DISTANCE',
+  'STEP', 'HEART', 'BATTERY', 'STRESS', 'BIO_CHARGE', 'READINESS', 'ALARM_CLOCK',
+]
+export const DATA_TYPE = {}
+DATA_TYPE_KEYS.forEach((k) => {
+  const v = resolveDataType(k)
+  if (v !== undefined) DATA_TYPE[k] = v
+})
 
 const rawShowLevel = ui.show_level || legacyUi.show_level || {}
 export const SHOW_LEVEL = {
