@@ -13,8 +13,11 @@ const legacyUi = typeof hmUI !== 'undefined' ? hmUI : {}
 
 export const ui = zosUi || legacyUi
 export const createWidget = ui.createWidget || legacyUi.createWidget
-export const W = Object.assign({}, legacyUi.widget || {}, ui.widget || {})
-export const PROP = Object.assign({}, legacyUi.prop || {}, ui.prop || {})
+// IMPORTANT: Never clone `ui.widget` / `ui.prop` with Object.assign or spread!
+// On Zepp OS QuickJS they are native host objects with non-enumerable properties,
+// so Object.assign({}, ui.widget) produces `{}` and renders a black screen.
+export const W = ui.widget || legacyUi.widget || {}
+export const PROP = ui.prop || legacyUi.prop || {}
 export const ALIGN = ui.align || legacyUi.align || {}
 export const TEXT_STYLE = ui.text_style || legacyUi.text_style || {}
 export const EVENT = ui.event || legacyUi.event || {}
