@@ -59,7 +59,26 @@ zeus preview --target "Amazfit T-Rex 3 Pro (48mm)"
   - **Divisorio superiore (`y = 172`)**: la data compatta (es. `GIO 17 DIC`, **Space Grotesk Bold 700**) è centrata esattamente sulla linea orizzontale interrompendola con margini puliti.
   - **Orologio centrale**: cifre **`HH:MM` da `106 px`** in `#FFFFFF` (**Space Grotesk Bold 700**) affiancate dai secondi **`SS` da `36 px`** in `#E05A2B`.
   - **Divisorio inferiore (`y = 308`)**: l'**altitudine attuale** (icona montagna `#E05A2B` + metri in `#FFFFFF`, es. `1,240 m`, **JetBrains Mono Medium 500**) interrompe il divisorio inferiore in modo perfettamente speculare alla data.
-- **AOD Essenziale a Basso Consumo**: sfondo nero puro `#000000`, zero secondi, zero bussola, cifre vuote da `106 px` ad alto contrasto (`#B4B4B4` con due punti `#B84A24`) verificate programmaticamente a **4.11% OPR** (`10:09`) e **5.14% OPR** nel caso peggiore (`88:88`) — ben al di sotto della soglia massima Zepp del `10%`.
+- **AOD Essenziale a Basso Consumo**: sfondo nero puro `#000000`, zero secondi, zero bussola, cifre vuote da `106 px` ad alto contrasto (`#B4B4B4` con due punti tintati in tono ridotto sul tema attivo) verificate programmaticamente a **4.11% OPR** (`10:09`) e **5.14% OPR** nel caso peggiore (`88:88`) — ben al di sotto della soglia massima Zepp del `10%`.
+
+---
+
+## Personalizzazione Tema Colore (Direttamente sull'Orologio)
+
+Tieni premuto sul quadrante del T-Rex 3 Pro e tocca **Personalizza / Modifica** (`WATCHFACE_EDIT_GROUP` nativo, `editable: 1` in `app.json`) per scegliere tra **6 palette colore** con anteprima immediata e salvataggio persistente (`PROP.CURRENT_TYPE`):
+
+![Anteprima 6 temi colore](docs/preview-themes.png)
+
+| # | Tema | Colore Accento | Elementi Dinamici |
+| --- | --- | --- | --- |
+| 1 | **Magma Orange** *(default)* | `#E05A2B` | `N` bussola, triangolo ore 12, dettagli divisori, archi Stress & Hybrid Charge, secondi `SS`, `:` orologio, `°`, icone di accento (termometro, max, alba, altitudine, distanza, cuore, batteria scarica) |
+| 2 | **Tactical Green** | `#7AA84F` | Tutti gli elementi di accento |
+| 3 | **Arctic Cyan** | `#00B8D4` | Tutti gli elementi di accento |
+| 4 | **Solar Amber** | `#F5A623` | Tutti gli elementi di accento |
+| 5 | **Stealth Red** | `#D93025` | Tutti gli elementi di accento |
+| 6 | **Ice White / Monochrome** | `#CCCCCC` | Tutti gli elementi di accento |
+
+Restano invariati su tutti i temi: sfondo nero `#050505`, isoipse `#1E2022`, ora principale `HH:MM`, data, etichette secondarie e punti cardinali `E`, `S`, `W` in bianco `#FFFFFF`.
 
 ---
 

@@ -16,12 +16,61 @@ export const COLORS = {
   BG: 0x050505,
   BG_AOD: 0x000000,
   ISOIPSE: 0x1e2022,
-  ACCENT: 0xe05a2b,
+  ACCENT: 0xe05a2b, // Default Magma Orange
   WHITE: 0xffffff,
   LIGHT_GRAY: 0xd4d4d4,
   MID_GRAY: 0x8e8e8e,
   TRACK: 0x242424,
   AOD_DATE: 0x9a9a9a,
+}
+
+// Native Watchface Edit Mode (WATCHFACE_EDIT_GROUP) constants & 6 selectable color themes
+export const THEME_EDIT = {
+  EDIT_ID: 101,
+  TYPE_BASE: 100001,
+  BOX: { x: 110, y: 110, w: 260, h: 260 },
+  TIPS: { x: 10, y: 268, width: 240, margin: 4 },
+}
+
+export const THEMES = [
+  { key: 'magma',    name: 'Magma Orange',   titleSc: '岩浆橙', titleTc: '岩漿橙', hex: 0xe05a2b },
+  { key: 'tactical', name: 'Tactical Green', titleSc: '战术绿', titleTc: '戰術綠', hex: 0x7aa84f },
+  { key: 'arctic',   name: 'Arctic Cyan',    titleSc: '极地青', titleTc: '極地青', hex: 0x00b8d4 },
+  { key: 'solar',    name: 'Solar Amber',    titleSc: '日光琥珀', titleTc: '日光琥珀', hex: 0xf5a623 },
+  { key: 'stealth',  name: 'Stealth Red',    titleSc: '隐秘红', titleTc: '隱秘紅', hex: 0xd93025 },
+  { key: 'ice',      name: 'Ice White',      titleSc: '冰霜白', titleTc: '冰霜白', hex: 0xcccccc },
+]
+
+export function resolveThemeByTypeId(typeId) {
+  if (typeof typeId === 'number' && Number.isFinite(typeId)) {
+    const idx = typeId - THEME_EDIT.TYPE_BASE
+    if (idx >= 0 && idx < THEMES.length) return THEMES[idx]
+  }
+  return THEMES[0]
+}
+
+export function getThemeAssets(theme) {
+  const k = (theme && theme.key) || 'magma'
+  const base = `themes/${k}`
+  return {
+    lubber: `${base}/lubber.png`,
+    compassN: `${base}/n.png`,
+    colon: `${base}/colon.png`,
+    colonAod: `${base}/colon_aod.png`,
+    degMd: `${base}/deg_md.png`,
+    degSm: `${base}/deg_sm.png`,
+    secPrefix: `${base}/sec`,
+    hybridImages: Array.from({ length: 21 }, (_v, i) => `${base}/hybrid/${i}.png`),
+    icons: {
+      THERMO: `${base}/icons/thermo.png`,
+      TEMP_MAX: `${base}/icons/temp_max.png`,
+      SUNRISE: `${base}/icons/sunrise.png`,
+      ALTITUDE: `${base}/icons/altitude.png`,
+      DISTANCE: `${base}/icons/distance.png`,
+      HEART: `${base}/icons/heart.png`,
+      BATTERY_LOW: `${base}/icons/battery_low.png`,
+    },
+  }
 }
 
 // Arc geometry — Zepp OS ARC_PROGRESS uses clock orientation:
@@ -46,18 +95,17 @@ export const ARCS = {
 }
 
 // Hybrid Charge progress: firmware-bound IMG_LEVEL (DATA_TYPE.BIO_CHARGE) with 21 pre-rendered
-// arc frames (0..100 % in 5 % steps) cropped to this box. Must match HYBRID_BOX in generate_assets.py.
+// arc frames per theme (0..100 % in 5 % steps). Must match HYBRID_BOX in generate_assets.py.
 export const HYBRID_LEVEL = {
   x: 100,
   y: 386,
   w: 280,
   h: 64,
-  images: Array.from({ length: 21 }, (_v, i) => `hybrid/${i}.png`),
 }
 
 // Live ultra-minimal, GPU-lightweight compass bezel:
 //   - 4 tiny 20x20 radial tick sprites at 45°/135°/225°/315° (68x less GPU fillrate than a 480x480 ring)
-//   - 4 upright cardinal sprites (N, E, S, W) orbiting at LABEL_RADIUS staying always vertical
+//   - 4 upright cardinal sprites (N tinted per theme; E, S, W white) orbiting at LABEL_RADIUS
 //   - FREQ_MODE_HIGH + direct-read 50 FPS (20ms) shortest-arc interpolation for snappy fluid motion
 export const COMPASS = {
   LABEL_RADIUS: 225.5,
@@ -66,13 +114,13 @@ export const COMPASS = {
   TICK_SIZE: 20,
   TICK_CENTER: 10,
   TICK_OFFSETS: [45, 135, 225, 315],
-  ANIM_INTERVAL_MS: 20, // 50 FPS smooth interpolation while turning
-  LERP_FACTOR: 0.55,    // Snappy, responsive tracking with zero rubber-band lag
+  ANIM_INTERVAL_MS: 20,
+  LERP_FACTOR: 0.55,
   SNAP_EPSILON_DEG: 0.15,
   REDRAW_EPSILON_DEG: 0.25,
-  COAST_FRAMES: 20,     // Keep 50Hz direct polling for ~400ms after last turn, then auto-idle
+  COAST_FRAMES: 20,
   CARDINALS: [
-    { key: 'N', offsetDeg: 0, src: 'compass/n.png', w: 24, h: 24 },
+    { key: 'N', offsetDeg: 0, src: 'themes/magma/n.png', w: 24, h: 24 },
     { key: 'E', offsetDeg: 90, src: 'compass/e.png', w: 20, h: 20 },
     { key: 'S', offsetDeg: 180, src: 'compass/s.png', w: 20, h: 20 },
     { key: 'W', offsetDeg: 270, src: 'compass/w.png', w: 20, h: 20 },

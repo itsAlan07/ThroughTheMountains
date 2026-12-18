@@ -52,7 +52,7 @@ export const GLYPH_METRICS = {
       "h": 106
     },
     ":": {
-      "src": "clock/colon.png",
+      "src": "themes/magma/colon.png",
       "w": 20,
       "h": 106
     }
@@ -109,59 +109,59 @@ export const GLYPH_METRICS = {
       "h": 106
     },
     ":": {
-      "src": "clock_aod/colon.png",
+      "src": "themes/magma/colon_aod.png",
       "w": 20,
       "h": 106
     }
   },
   "seconds": {
     "0": {
-      "src": "clock/sec/0.png",
+      "src": "themes/magma/sec/0.png",
       "w": 21,
       "h": 36
     },
     "1": {
-      "src": "clock/sec/1.png",
+      "src": "themes/magma/sec/1.png",
       "w": 21,
       "h": 36
     },
     "2": {
-      "src": "clock/sec/2.png",
+      "src": "themes/magma/sec/2.png",
       "w": 21,
       "h": 36
     },
     "3": {
-      "src": "clock/sec/3.png",
+      "src": "themes/magma/sec/3.png",
       "w": 21,
       "h": 36
     },
     "4": {
-      "src": "clock/sec/4.png",
+      "src": "themes/magma/sec/4.png",
       "w": 21,
       "h": 36
     },
     "5": {
-      "src": "clock/sec/5.png",
+      "src": "themes/magma/sec/5.png",
       "w": 21,
       "h": 36
     },
     "6": {
-      "src": "clock/sec/6.png",
+      "src": "themes/magma/sec/6.png",
       "w": 21,
       "h": 36
     },
     "7": {
-      "src": "clock/sec/7.png",
+      "src": "themes/magma/sec/7.png",
       "w": 21,
       "h": 36
     },
     "8": {
-      "src": "clock/sec/8.png",
+      "src": "themes/magma/sec/8.png",
       "w": 21,
       "h": 36
     },
     "9": {
-      "src": "clock/sec/9.png",
+      "src": "themes/magma/sec/9.png",
       "w": 21,
       "h": 36
     }

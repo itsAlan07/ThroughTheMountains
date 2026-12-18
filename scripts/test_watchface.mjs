@@ -47,6 +47,7 @@ const mockState = {
   battery: null,
   altitude: null,
   heading: 'INVALID',
+  selectedThemeType: 100003, // Arctic Cyan (#00B8D4) persistence test
 }
 
 function makeWidgetMock(type, opts = {}) {
@@ -60,6 +61,12 @@ function makeWidgetMock(type, opts = {}) {
       } else {
         this.props[propKey] = val
       }
+    },
+    getProperty(propKey) {
+      if (this.widgetType === 'WATCHFACE_EDIT_GROUP' && propKey === 'CURRENT_TYPE') {
+        return mockState.selectedThemeType
+      }
+      return this.props[propKey]
     },
     addEventListener(ev, fn) {
       this.listeners[ev] = fn
@@ -78,9 +85,13 @@ const zosUiMock = {
     IMG_LEVEL: 'IMG_LEVEL',
     ARC_PROGRESS: 'ARC_PROGRESS',
     IMG_CLICK: 'IMG_CLICK',
+    FILL_RECT: 'FILL_RECT',
+    CIRCLE: 'CIRCLE',
+    WATCHFACE_EDIT_MASK: 'WATCHFACE_EDIT_MASK',
+    WATCHFACE_EDIT_GROUP: 'WATCHFACE_EDIT_GROUP',
     WIDGET_DELEGATE: 'WIDGET_DELEGATE',
   },
-  prop: { MORE: 'MORE', TEXT: 'TEXT', VISIBLE: 'VISIBLE' },
+  prop: { MORE: 'MORE', TEXT: 'TEXT', VISIBLE: 'VISIBLE', CURRENT_TYPE: 'CURRENT_TYPE' },
   align: { LEFT: 1, RIGHT: 2, CENTER_H: 3, CENTER_V: 4 },
   text_style: { NONE: 0, ELLIPSIS: 1 },
   event: { CLICK_UP: 'CLICK_UP', CLICK_DOWN: 'CLICK_DOWN' },
@@ -303,7 +314,16 @@ assert.ok(
 const tickSprites = createdWidgets.filter((w) => w.props.src === 'compass/tick.png')
 assert.equal(tickSprites.length, 4, 'Expected 4 lightweight 20x20 compass tick sprites (45/135/225/315°)')
 assert.ok(!createdWidgets.find((w) => w.props.src === 'compass_ring.png'), 'Heavy 480x480 compass_ring.png must not be used')
-const nSprite = createdWidgets.find((w) => w.props.src === 'compass/n.png')
+// Verify native WATCHFACE_EDIT_GROUP + 6 themes + Arctic Cyan selection persistence
+const editMask = createdWidgets.find((w) => w.widgetType === 'WATCHFACE_EDIT_MASK')
+const editGroup = createdWidgets.find((w) => w.widgetType === 'WATCHFACE_EDIT_GROUP')
+assert.ok(editMask && editMask.props.show_level === zosUiMock.show_level.ONLY_EDIT, 'WATCHFACE_EDIT_MASK must use ONLY_EDIT')
+assert.ok(editGroup, 'WATCHFACE_EDIT_GROUP must be registered')
+assert.equal(editGroup.props.show_level, undefined, 'WATCHFACE_EDIT_GROUP must NOT set show_level')
+assert.equal(editGroup.props.optional_types.length, 6, 'Expected 6 selectable color themes')
+const stressArc = createdWidgets.find((w) => w.widgetType === 'ARC_PROGRESS' && w.props.color === 0x00b8d4)
+assert.ok(stressArc, 'Stress ARC_PROGRESS must use selected Arctic Cyan (#00B8D4)')
+const nSprite = createdWidgets.find((w) => w.props.src === 'themes/arctic/n.png')
 const eSprite = createdWidgets.find((w) => w.props.src === 'compass/e.png')
 const sSprite = createdWidgets.find((w) => w.props.src === 'compass/s.png')
 const wSprite = createdWidgets.find((w) => w.props.src === 'compass/w.png')
@@ -341,8 +361,11 @@ assert.equal(tickSprites[0].props.angle, 45, 'INVALID heading must hold last ori
 // 2. Verify every referenced PNG asset exists on disk
 const assetPaths = new Set()
 for (const w of createdWidgets) {
-  for (const key of ['src', 'negative_image', 'dot_image', 'invalid_image', 'unit_en', 'unit_sc', 'unit_tc', 'imperial_unit_en', 'imperial_unit_sc', 'imperial_unit_tc']) {
+  for (const key of ['src', 'negative_image', 'dot_image', 'invalid_image', 'unit_en', 'unit_sc', 'unit_tc', 'imperial_unit_en', 'imperial_unit_sc', 'imperial_unit_tc', 'select_image', 'un_select_image', 'tips_BG']) {
     if (w.props[key]) assetPaths.add(w.props[key])
+  }
+  if (Array.isArray(w.props.optional_types)) {
+    for (const ot of w.props.optional_types) if (ot.preview) assetPaths.add(ot.preview)
   }
   if (Array.isArray(w.props.font_array)) {
     for (const p of w.props.font_array) assetPaths.add(p)

@@ -13,8 +13,8 @@ const legacyUi = typeof hmUI !== 'undefined' ? hmUI : {}
 
 export const ui = zosUi || legacyUi
 export const createWidget = ui.createWidget || legacyUi.createWidget
-export const W = ui.widget || legacyUi.widget || {}
-export const PROP = ui.prop || legacyUi.prop || {}
+export const W = Object.assign({}, legacyUi.widget || {}, ui.widget || {})
+export const PROP = Object.assign({}, legacyUi.prop || {}, ui.prop || {})
 export const ALIGN = ui.align || legacyUi.align || {}
 export const TEXT_STYLE = ui.text_style || legacyUi.text_style || {}
 export const EVENT = ui.event || legacyUi.event || {}

@@ -49,6 +49,17 @@ C_TICK_MAJOR = (110, 110, 110, 255)   # #6E6E6E 5-min ticks
 C_HAIRLINE = (36, 36, 36, 255)        # #242424 structural lines & arc track
 C_AOD_STROKE = (180, 180, 180, 255)   # #B4B4B4 AOD hollow stroke (>153 legibility rule)
 
+# 6 selectable on-watch accent color themes (must match THEMES in watchface/theme.js)
+THEMES = [
+    {"key": "magma",    "name": "Magma Orange",   "rgba": (224, 90, 43, 255),   "aod": (184, 74, 36, 255)},
+    {"key": "tactical", "name": "Tactical Green", "rgba": (122, 168, 79, 255),  "aod": (98, 136, 64, 255)},
+    {"key": "arctic",   "name": "Arctic Cyan",    "rgba": (0, 184, 212, 255),   "aod": (0, 148, 172, 255)},
+    {"key": "solar",    "name": "Solar Amber",    "rgba": (245, 166, 35, 255),  "aod": (196, 132, 28, 255)},
+    {"key": "stealth",  "name": "Stealth Red",    "rgba": (217, 48, 37, 255),   "aod": (176, 38, 30, 255)},
+    {"key": "ice",      "name": "Ice White",      "rgba": (204, 204, 204, 255), "aod": (164, 164, 164, 255)},
+]
+
+
 def _pick_font(primary: str, fallback: str) -> str:
     return primary if os.path.exists(primary) else fallback
 
@@ -74,10 +85,9 @@ FONT_SANS_REG = _pick_font(
 
 
 def ensure_dirs():
-    for sub in [
+    dirs = [
         ASSETS_DIR,
         ASSETS_DIR / "clock",
-        ASSETS_DIR / "clock" / "sec",
         ASSETS_DIR / "clock_aod",
         ASSETS_DIR / "compass",
         ASSETS_DIR / "digits_md",
@@ -85,9 +95,14 @@ def ensure_dirs():
         ASSETS_DIR / "digits_sm_hi",
         ASSETS_DIR / "digits_dist",
         ASSETS_DIR / "icons",
+        ASSETS_DIR / "editor",
         DOCS_DIR,
         METRICS_OUT.parent,
-    ]:
+    ]
+    for t in THEMES:
+        base = ASSETS_DIR / "themes" / t["key"]
+        dirs.extend([base, base / "sec", base / "icons", base / "hybrid"])
+    for sub in dirs:
         sub.mkdir(parents=True, exist_ok=True)
 
 
@@ -215,34 +230,18 @@ def generate_background() -> Image.Image:
         width=2,
     )
 
-    # Fixed #E05A2B lubber triangle at 12 o'clock:
-    # Slightly spaced from the inner compass border (r=213) and safely above the STRESS arc
-    # (r=201, outer edge r=204 -> y=36), pointing directly into the compass heading band.
-    lub_tip = 216 * ss   # y = 24
-    lub_base = 207 * ss  # y = 33 (3px clear above Stress arc at y = 36)
-    draw.polygon(
-        [(scx, scy - lub_tip), (scx - 7 * ss, scy - lub_base), (scx + 7 * ss, scy - lub_base)],
-        fill=C_ACCENT,
-    )
-
     # Symmetrical interrupted horizontal framing hairlines around central clock band:
     # Top (y = 172) is broken cleanly by the Date; Bottom (y = 308) is broken cleanly by Altitude.
+    # NOTE: Accent end-ticks, vertical crosshair dots, and the 12 o'clock lubber triangle are
+    # rendered dynamically in the active theme color so bg.png stays 100% shared across all 6 themes.
     for y_line in (172, 308):
         yl = y_line * ss
-        # Left segment + orange-red outer end-tick
         draw.line([68 * ss, yl, 162 * ss, yl], fill=(38, 38, 38, 255), width=2)
-        draw.line([68 * ss, yl, 76 * ss, yl], fill=C_ACCENT, width=2)
-        # Right segment + orange-red outer end-tick
         draw.line([318 * ss, yl, 412 * ss, yl], fill=(38, 38, 38, 255), width=2)
-        draw.line([404 * ss, yl, 412 * ss, yl], fill=C_ACCENT, width=2)
 
-    # Subtle vertical quadrant divider ticks (upper & lower data blocks)
+    # Subtle vertical quadrant divider hairlines (upper & lower data blocks)
     draw.line([scx, 108 * ss, scx, 162 * ss], fill=(34, 34, 34, 255), width=2)
     draw.line([scx, 318 * ss, scx, 372 * ss], fill=(34, 34, 34, 255), width=2)
-
-    # Tiny center elevation crosshair dots on vertical dividers
-    for y_dot in (135, 345):
-        draw.ellipse([scx - 3, y_dot * ss - 3, scx + 3, y_dot * ss + 3], fill=C_ACCENT)
 
     # Downsample overlay smoothly and composite onto bg_1x
     overlay_1x = overlay.resize((W, H), Image.Resampling.LANCZOS)
@@ -393,33 +392,13 @@ def generate_glyphs() -> dict:
             "h": im_aod.height,
         }
 
-    colon_im = render_colon_glyph(clock_h, C_ACCENT, width=20, dot_r=5)
-    colon_im.save(ASSETS_DIR / "clock" / "colon.png", optimize=True)
-    metrics["clock"][":"] = {"src": "clock/colon.png", "w": colon_im.width, "h": colon_im.height}
+    metrics["clock"][":"] = {"src": "themes/magma/colon.png", "w": 20, "h": clock_h}
+    metrics["clockAod"][":"] = {"src": "themes/magma/colon_aod.png", "w": 20, "h": clock_h}
 
-    colon_aod = render_colon_glyph(clock_h, C_ACCENT_AOD, width=20, dot_r=4)
-    colon_aod.save(ASSETS_DIR / "clock_aod" / "colon.png", optimize=True)
-    metrics["clockAod"][":"] = {
-        "src": "clock_aod/colon.png",
-        "w": colon_aod.width,
-        "h": colon_aod.height,
-    }
-
-    # 2. Seconds SS digits (36px height, Space Grotesk Bold 700, accent orange-red)
+    # 2. Seconds SS metrics (actual 0..9 sprites are generated per theme in themes/<key>/sec/)
     sec_h = 36
     for ch in "0123456789":
-        im = render_glyph(
-            ch,
-            FONT_BOLD,
-            font_size=34,
-            target_h=sec_h,
-            color=C_ACCENT,
-            condense=0.86,
-            pad_x=1,
-            fixed_width=21,
-        )
-        im.save(ASSETS_DIR / "clock" / "sec" / f"{ch}.png", optimize=True)
-        metrics["seconds"][ch] = {"src": f"clock/sec/{ch}.png", "w": im.width, "h": im.height}
+        metrics["seconds"][ch] = {"src": f"themes/magma/sec/{ch}.png", "w": 21, "h": sec_h}
 
     # 3. Medium TEXT_IMG digits (26px height, crisp white) — Current Temp & Hybrid Charge
     md_h = 26
@@ -428,9 +407,6 @@ def generate_glyphs() -> dict:
         im.save(ASSETS_DIR / "digits_md" / f"{ch}.png", optimize=True)
     render_glyph("-", FONT_BOLD, 24, md_h, C_WHITE, condense=0.90, pad_x=1, fixed_width=10).save(
         ASSETS_DIR / "digits_md" / "minus.png", optimize=True
-    )
-    render_glyph("°", FONT_BOLD, 24, md_h, C_ACCENT, condense=1.0, pad_x=0, fixed_width=10).save(
-        ASSETS_DIR / "digits_md" / "deg.png", optimize=True
     )
     render_glyph("--", FONT_BOLD, 22, md_h, C_MID_GRAY, condense=0.90, pad_x=1, fixed_width=24).save(
         ASSETS_DIR / "digits_md" / "dash.png", optimize=True
@@ -491,57 +467,25 @@ def generate_glyphs() -> dict:
     return metrics
 
 
-def generate_icons():
-    """Render minimal, razor-sharp technical icons at 4x supersampling."""
+def _make_icon_img(w, h, draw_fn) -> Image.Image:
     ss = 4
+    im = Image.new("RGBA", (w * ss, h * ss), (0, 0, 0, 0))
+    d = ImageDraw.Draw(im)
+    draw_fn(d, ss)
+    return im.resize((w, h), Image.Resampling.LANCZOS)
 
-    def make_icon(w, h, draw_fn, filename):
-        im = Image.new("RGBA", (w * ss, h * ss), (0, 0, 0, 0))
-        d = ImageDraw.Draw(im)
-        draw_fn(d, ss)
-        im.resize((w, h), Image.Resampling.LANCZOS).save(ASSETS_DIR / "icons" / filename, optimize=True)
 
-    # Thermometer (18x18, accent orange-red)
-    def draw_thermo(d, s):
-        # Stem outline
-        d.rounded_rectangle([6.5 * s, 1.5 * s, 11.5 * s, 12.5 * s], radius=2.5 * s, outline=C_ACCENT, width=int(1.6 * s))
-        # Bulb
-        d.ellipse([4.5 * s, 10.5 * s, 13.5 * s, 17.0 * s], fill=C_ACCENT)
-        # Inner mercury bar
-        d.line([9 * s, 5.5 * s, 9 * s, 13 * s], fill=C_ACCENT, width=int(2.0 * s))
+def generate_neutral_icons():
+    """Generate theme-independent neutral gray icons (shared across all 6 color themes)."""
+    out = ASSETS_DIR / "icons"
 
-    make_icon(18, 18, draw_thermo, "thermo.png")
-
-    # Min temp arrow down (10x14, gray)
     def draw_arrow_down(d, s):
         d.line([5 * s, 2.5 * s, 5 * s, 10.5 * s], fill=C_MID_GRAY, width=int(1.6 * s))
         d.line([2.2 * s, 7.8 * s, 5 * s, 11 * s], fill=C_MID_GRAY, width=int(1.6 * s))
         d.line([7.8 * s, 7.8 * s, 5 * s, 11 * s], fill=C_MID_GRAY, width=int(1.6 * s))
 
-    make_icon(10, 14, draw_arrow_down, "temp_min.png")
+    _make_icon_img(10, 14, draw_arrow_down).save(out / "temp_min.png", optimize=True)
 
-    # Max temp arrow up (10x14, accent)
-    def draw_arrow_up(d, s):
-        d.line([5 * s, 3.5 * s, 5 * s, 11.5 * s], fill=C_ACCENT, width=int(1.6 * s))
-        d.line([2.2 * s, 6.2 * s, 5 * s, 3.0 * s], fill=C_ACCENT, width=int(1.6 * s))
-        d.line([7.8 * s, 6.2 * s, 5 * s, 3.0 * s], fill=C_ACCENT, width=int(1.6 * s))
-
-    make_icon(10, 14, draw_arrow_up, "temp_max.png")
-
-    # Sunrise (20x18, accent)
-    def draw_sunrise(d, s):
-        # Horizon
-        d.line([2 * s, 14.5 * s, 18 * s, 14.5 * s], fill=C_ACCENT, width=int(1.7 * s))
-        # Half sun arc above horizon
-        d.arc([5 * s, 9.5 * s, 15 * s, 19.5 * s], start=180, end=360, fill=C_ACCENT, width=int(1.7 * s))
-        # Up arrow
-        d.line([10 * s, 2.2 * s, 10 * s, 7.8 * s], fill=C_ACCENT, width=int(1.6 * s))
-        d.line([7.2 * s, 4.8 * s, 10 * s, 2.0 * s], fill=C_ACCENT, width=int(1.6 * s))
-        d.line([12.8 * s, 4.8 * s, 10 * s, 2.0 * s], fill=C_ACCENT, width=int(1.6 * s))
-
-    make_icon(20, 18, draw_sunrise, "sunrise.png")
-
-    # Sunset (20x18, gray)
     def draw_sunset(d, s):
         d.line([2 * s, 14.5 * s, 18 * s, 14.5 * s], fill=C_MID_GRAY, width=int(1.7 * s))
         d.arc([5 * s, 9.5 * s, 15 * s, 19.5 * s], start=180, end=360, fill=C_MID_GRAY, width=int(1.7 * s))
@@ -549,82 +493,28 @@ def generate_icons():
         d.line([7.2 * s, 4.8 * s, 10 * s, 7.8 * s], fill=C_MID_GRAY, width=int(1.6 * s))
         d.line([12.8 * s, 4.8 * s, 10 * s, 7.8 * s], fill=C_MID_GRAY, width=int(1.6 * s))
 
-    make_icon(20, 18, draw_sunset, "sunset.png")
+    _make_icon_img(20, 18, draw_sunset).save(out / "sunset.png", optimize=True)
 
-    # Distance / Alpine Route (18x18, accent)
-    def draw_distance(d, s):
-        # Stylized mountain trail path + start/end waypoints
-        d.ellipse([2 * s, 11.5 * s, 6 * s, 15.5 * s], fill=C_ACCENT)
-        d.ellipse([12 * s, 2.5 * s, 16 * s, 6.5 * s], outline=C_ACCENT, width=int(1.7 * s))
-        d.line(
-            [(4.5 * s, 12.2 * s), (7.5 * s, 7.5 * s), (10.5 * s, 10.5 * s), (13.2 * s, 5.8 * s)],
-            fill=C_ACCENT,
-            width=int(1.8 * s),
-            joint="curve",
-        )
-
-    make_icon(18, 18, draw_distance, "distance.png")
-
-    # Steps (18x18, gray)
     def draw_steps(d, s):
-        # Two crisp minimal footprints
         d.ellipse([3.2 * s, 3.0 * s, 7.8 * s, 10.5 * s], fill=C_MID_GRAY)
         d.ellipse([4.2 * s, 11.5 * s, 7.4 * s, 14.5 * s], fill=C_MID_GRAY)
         d.ellipse([10.2 * s, 5.5 * s, 14.8 * s, 13.0 * s], fill=C_MID_GRAY)
         d.ellipse([10.8 * s, 14.0 * s, 14.0 * s, 17.0 * s], fill=C_MID_GRAY)
 
-    make_icon(18, 18, draw_steps, "steps.png")
+    _make_icon_img(18, 18, draw_steps).save(out / "steps.png", optimize=True)
 
-    # Heart (18x18, accent)
-    def draw_heart(d, s):
-        pts = [
-            (9 * s, 15.6 * s),
-            (2.4 * s, 9.2 * s),
-            (2.2 * s, 5.8 * s),
-            (4.5 * s, 3.4 * s),
-            (7.4 * s, 3.6 * s),
-            (9 * s, 5.8 * s),
-            (10.6 * s, 3.6 * s),
-            (13.5 * s, 3.4 * s),
-            (15.8 * s, 5.8 * s),
-            (15.6 * s, 9.2 * s),
-        ]
-        d.polygon(pts, fill=C_ACCENT)
+    def draw_batt_normal(d, s):
+        d.rounded_rectangle([1.5 * s, 4.5 * s, 14.5 * s, 13.5 * s], radius=2.0 * s, outline=C_MID_GRAY, width=int(1.6 * s))
+        d.rectangle([15.2 * s, 7.2 * s, 17.0 * s, 10.8 * s], fill=C_MID_GRAY)
+        d.rectangle([3.8 * s, 6.8 * s, 7.0 * s, 11.2 * s], fill=C_MID_GRAY)
+        d.rectangle([8.2 * s, 6.8 * s, 11.4 * s, 11.2 * s], fill=C_MID_GRAY)
 
-    make_icon(18, 18, draw_heart, "heart.png")
+    _make_icon_img(18, 18, draw_batt_normal).save(out / "battery.png", optimize=True)
 
-    # Battery (18x18, normal & low)
-    def make_batt(col, fname):
-        def draw_batt(d, s):
-            d.rounded_rectangle([1.5 * s, 4.5 * s, 14.5 * s, 13.5 * s], radius=2.0 * s, outline=col, width=int(1.6 * s))
-            d.rectangle([15.2 * s, 7.2 * s, 17.0 * s, 10.8 * s], fill=col)
-            d.rectangle([3.8 * s, 6.8 * s, 7.0 * s, 11.2 * s], fill=col)
-            d.rectangle([8.2 * s, 6.8 * s, 11.4 * s, 11.2 * s], fill=col)
-
-        make_icon(18, 18, draw_batt, fname)
-
-    make_batt(C_MID_GRAY, "battery.png")
-    make_batt(C_ACCENT, "battery_low.png")
-
-    # Minimal twin-peak mountain icon (18x16) in orange-red #E05A2B for Altitude
-    def draw_altitude(d, s):
-        # Clean angular alpine silhouette (primary peak + secondary ridge)
-        d.line(
-            [(1 * s, 13 * s), (6.5 * s, 3 * s), (11.5 * s, 13 * s)],
-            fill=C_ACCENT,
-            width=int(2.1 * s),
-            joint="curve",
-        )
-        d.line(
-            [(9.5 * s, 9.5 * s), (12.8 * s, 5.2 * s), (17 * s, 13 * s)],
-            fill=C_ACCENT,
-            width=int(2.0 * s),
-            joint="curve",
-        )
-        # Subtle base line
-        d.line([(1 * s, 13.5 * s), (17 * s, 13.5 * s)], fill=C_ACCENT, width=int(1.6 * s))
-
-    make_icon(18, 16, draw_altitude, "altitude.png")
+    for legacy in ("thermo.png", "temp_max.png", "sunrise.png", "altitude.png", "distance.png", "heart.png", "battery_low.png"):
+        lp = out / legacy
+        if lp.exists():
+            lp.unlink()
 
 
 def draw_zepp_arc(
@@ -638,17 +528,12 @@ def draw_zepp_arc(
     line_width: int,
     color: tuple,
 ):
-    """
-    Draw a supersampled arc matching Zepp OS ARC_PROGRESS clock orientation
-    (0° = 12 o'clock, 90° = 3 o'clock, 180° = 6 o'clock, 270° = 9 o'clock).
-    """
     ss = 2
     overlay = Image.new("RGBA", (img.width * ss, img.height * ss), (0, 0, 0, 0))
     d = ImageDraw.Draw(overlay)
     frac = max(0.0, min(1.0, level / 100.0))
     cur_end = start_clock_deg + (end_clock_deg - start_clock_deg) * frac
 
-    # Convert clock degrees (0 = top, CW) to PIL degrees (0 = 3 o'clock, CW)
     a0 = start_clock_deg - 90.0
     a1 = cur_end - 90.0
     if a1 < a0:
@@ -657,7 +542,6 @@ def draw_zepp_arc(
     r = radius * ss
     scx, scy = cx * ss, cy * ss
     d.arc([scx - r, scy - r, scx + r, scy + r], start=a0, end=a1, fill=color, width=line_width * ss)
-    # Rounded end caps
     for ang_deg in (start_clock_deg, cur_end):
         rad = math.radians(ang_deg - 90.0)
         ex = scx + math.cos(rad) * (r - (line_width * ss) / 2.0)
@@ -668,57 +552,46 @@ def draw_zepp_arc(
     img.alpha_composite(overlay.resize(img.size, Image.Resampling.LANCZOS))
 
 
-# Bottom Hybrid Charge arc frames for firmware-bound IMG_LEVEL (DATA_TYPE.BIO_CHARGE).
-# ARC_PROGRESS cannot be bound to BIO_CHARGE on Zepp OS 5.0, so the progress is a 21-frame
-# image sequence (0, 5, 10 .. 100 %) that the firmware selects natively.
-HYBRID_BOX = (100, 386, 280, 64)  # x, y, w, h (contains r = 201 arc from 218° to 142°)
+HYBRID_BOX = (100, 386, 280, 64)
 HYBRID_FRAMES = 21
-
-
-def generate_hybrid_frames():
-    out_dir = ASSETS_DIR / "hybrid"
-    out_dir.mkdir(parents=True, exist_ok=True)
-    bx, by, bw, bh = HYBRID_BOX
-    for i in range(HYBRID_FRAMES):
-        level = i * 100.0 / (HYBRID_FRAMES - 1)
-        full = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-        if i > 0:
-            draw_zepp_arc(full, CX, CY, 201, 218, 142, level, 6, C_ACCENT)
-        full.crop((bx, by, bx + bw, by + bh)).save(out_dir / f"{i}.png", optimize=True)
-
-
 COMPASS_LABEL_RADIUS = 225.5
 COMPASS_TICK_RADIUS = 226.5
 COMPASS_CARDINAL_SPECS = [
-    ("N", 0.0, "n.png", 24, 24, 19, C_ACCENT),
-    ("E", 90.0, "e.png", 20, 20, 15, C_WHITE),
-    ("S", 180.0, "s.png", 20, 20, 15, C_WHITE),
-    ("W", 270.0, "w.png", 20, 20, 15, C_WHITE),
+    ("N", 0.0, "n.png", 24, 24, 19),
+    ("E", 90.0, "e.png", 20, 20, 15),
+    ("S", 180.0, "s.png", 20, 20, 15),
+    ("W", 270.0, "w.png", 20, 20, 15),
 ]
 
 
-def generate_compass_assets() -> tuple:
-    """
-    Generate ultra-minimal, GPU-lightweight compass assets for the #050505 outer band:
-      1. compass/tick.png (20x20 RGBA): crisp 3x14px radial bar centered at (10,10).
-         Using 4 tiny 20x20 sprites instead of a 480x480 full-screen rotating texture cuts
-         GPU pixel fillrate by ~68x for buttery-smooth 50 FPS compass motion.
-      2. compass/{n,e,s,w}.png: 4 upright (always-vertical) Space Grotesk Bold sprites.
-    """
+def _render_cardinal_sprite(letter: str, cw: int, ch: int, font_sz: int, col: tuple) -> Image.Image:
+    ss = 3
+    hi = Image.new("RGBA", (cw * ss, ch * ss), (0, 0, 0, 0))
+    hd = ImageDraw.Draw(hi)
+    font = ImageFont.truetype(FONT_BOLD, font_sz * ss)
+    bbox = font.getbbox(letter)
+    tw = bbox[2] - bbox[0]
+    th = bbox[3] - bbox[1]
+    tx = (cw * ss - tw) / 2.0 - bbox[0]
+    ty = (ch * ss - th) / 2.0 - bbox[1]
+    hd.text((tx, ty), letter, font=font, fill=col)
+    return hi.resize((cw, ch), Image.Resampling.LANCZOS)
+
+
+def generate_shared_compass_assets() -> tuple:
+    """Generate theme-neutral compass tick (20x20) and upright white E, S, W sprites."""
     ss = 3
     card_dir = ASSETS_DIR / "compass"
     card_dir.mkdir(parents=True, exist_ok=True)
 
-    # Remove legacy 480x480 compass_ring.png if present so it isn't bundled in the ZPK
-    legacy_ring = ASSETS_DIR / "compass_ring.png"
-    if legacy_ring.exists():
-        legacy_ring.unlink()
+    for legacy in (ASSETS_DIR / "compass_ring.png", card_dir / "n.png"):
+        if legacy.exists():
+            legacy.unlink()
 
-    # Lightweight 20x20 radial tick sprite (3px wide x 14px tall centered at 10,10 -> never clips)
     tw_px, th_px = 20, 20
     tick_hi = Image.new("RGBA", (tw_px * ss, th_px * ss), (0, 0, 0, 0))
     td = ImageDraw.Draw(tick_hi)
-    tick_col = (186, 186, 186, 255)  # crisp neutral light gray (R==G==B)
+    tick_col = (186, 186, 186, 255)
     cx_t, cy_t = (tw_px * ss) / 2.0, (th_px * ss) / 2.0
     td.rounded_rectangle(
         [cx_t - 1.5 * ss, cy_t - 7.0 * ss, cx_t + 1.5 * ss, cy_t + 7.0 * ss],
@@ -728,32 +601,152 @@ def generate_compass_assets() -> tuple:
     tick_img = tick_hi.resize((tw_px, th_px), Image.Resampling.LANCZOS)
     tick_img.save(card_dir / "tick.png", optimize=True)
 
-    # 4 upright cardinal sprites (Space Grotesk Bold 700)
-    card_imgs = {}
-    for letter, _offset, fname, cw, ch, font_sz, col in COMPASS_CARDINAL_SPECS:
-        hi = Image.new("RGBA", (cw * ss, ch * ss), (0, 0, 0, 0))
-        hd = ImageDraw.Draw(hi)
-        font = ImageFont.truetype(FONT_BOLD, font_sz * ss)
-        bbox = font.getbbox(letter)
-        tw = bbox[2] - bbox[0]
-        th = bbox[3] - bbox[1]
-        tx = (cw * ss - tw) / 2.0 - bbox[0]
-        ty = (ch * ss - th) / 2.0 - bbox[1]
-        hd.text((tx, ty), letter, font=font, fill=col)
-        sprite = hi.resize((cw, ch), Image.Resampling.LANCZOS)
-        sprite.save(card_dir / fname, optimize=True)
-        card_imgs[letter] = sprite
+    white_cards = {}
+    for letter, _offset, fname, cw, ch, font_sz in COMPASS_CARDINAL_SPECS:
+        if letter == "N":
+            continue
+        sp = _render_cardinal_sprite(letter, cw, ch, font_sz, C_WHITE)
+        sp.save(card_dir / fname, optimize=True)
+        white_cards[letter] = sp
 
-    return tick_img, card_imgs
+    return tick_img, white_cards
 
 
-def paste_digit_string(canvas: Image.Image, folder: Path, text: str, x: int, y: int, space: int = 1, align: str = "left"):
+def generate_theme_assets():
+    """Generate lightweight tinted accent sprites for all 6 selectable watchface color themes."""
+    import shutil
+    for legacy_dir in (ASSETS_DIR / "hybrid", ASSETS_DIR / "clock" / "sec"):
+        if legacy_dir.exists():
+            shutil.rmtree(legacy_dir)
+    for legacy_file in (
+        ASSETS_DIR / "clock" / "colon.png",
+        ASSETS_DIR / "clock_aod" / "colon.png",
+        ASSETS_DIR / "digits_md" / "deg.png",
+        ASSETS_DIR / "digits_sm_hi" / "deg.png",
+    ):
+        if legacy_file.exists():
+            legacy_file.unlink()
+
+    bx, by, bw, bh = HYBRID_BOX
+    for t in THEMES:
+        col = t["rgba"]
+        aod_col = t["aod"]
+        tdir = ASSETS_DIR / "themes" / t["key"]
+
+        # 1. 12 o'clock lubber triangle (16x12 placed at x=232, y=23)
+        def draw_lubber(d, s, c=col):
+            d.polygon([(8 * s, 1 * s), (1 * s, 10 * s), (15 * s, 10 * s)], fill=c)
+
+        _make_icon_img(16, 12, draw_lubber).save(tdir / "lubber.png", optimize=True)
+
+        # 2. Upright compass 'N' (24x24)
+        _render_cardinal_sprite("N", 24, 24, 19, col).save(tdir / "n.png", optimize=True)
+
+        # 3. Clock colon (Normal + dimmed AOD)
+        render_colon_glyph(106, col, width=20, dot_r=5).save(tdir / "colon.png", optimize=True)
+        render_colon_glyph(106, aod_col, width=20, dot_r=4).save(tdir / "colon_aod.png", optimize=True)
+
+        # 4. Degree symbols (temp current + temp max)
+        render_glyph("°", FONT_BOLD, 24, 26, col, condense=1.0, pad_x=0, fixed_width=10).save(
+            tdir / "deg_md.png", optimize=True
+        )
+        render_glyph("°", FONT_SANS_BOLD, 17, 19, col, condense=1.0, pad_x=0, fixed_width=7).save(
+            tdir / "deg_sm.png", optimize=True
+        )
+
+        # 5. Seconds 0..9 (36px tall)
+        for ch in "0123456789":
+            render_glyph(
+                ch, FONT_BOLD, font_size=34, target_h=36, color=col, condense=0.86, pad_x=1, fixed_width=21
+            ).save(tdir / "sec" / f"{ch}.png", optimize=True)
+
+        # 6. Accent Icons (thermo, temp_max, sunrise, altitude, distance, heart, battery_low)
+        idir = tdir / "icons"
+
+        def draw_thermo(d, s, c=col):
+            d.rounded_rectangle([6.5 * s, 1.5 * s, 11.5 * s, 12.5 * s], radius=2.5 * s, outline=c, width=int(1.6 * s))
+            d.ellipse([4.5 * s, 10.5 * s, 13.5 * s, 17.0 * s], fill=c)
+            d.line([9 * s, 5.5 * s, 9 * s, 13 * s], fill=c, width=int(2.0 * s))
+
+        _make_icon_img(18, 18, draw_thermo).save(idir / "thermo.png", optimize=True)
+
+        def draw_arrow_up(d, s, c=col):
+            d.line([5 * s, 3.5 * s, 5 * s, 11.5 * s], fill=c, width=int(1.6 * s))
+            d.line([2.2 * s, 6.2 * s, 5 * s, 3.0 * s], fill=c, width=int(1.6 * s))
+            d.line([7.8 * s, 6.2 * s, 5 * s, 3.0 * s], fill=c, width=int(1.6 * s))
+
+        _make_icon_img(10, 14, draw_arrow_up).save(idir / "temp_max.png", optimize=True)
+
+        def draw_sunrise(d, s, c=col):
+            d.line([2 * s, 14.5 * s, 18 * s, 14.5 * s], fill=c, width=int(1.7 * s))
+            d.arc([5 * s, 9.5 * s, 15 * s, 19.5 * s], start=180, end=360, fill=c, width=int(1.7 * s))
+            d.line([10 * s, 2.2 * s, 10 * s, 7.8 * s], fill=c, width=int(1.6 * s))
+            d.line([7.2 * s, 4.8 * s, 10 * s, 2.0 * s], fill=c, width=int(1.6 * s))
+            d.line([12.8 * s, 4.8 * s, 10 * s, 2.0 * s], fill=c, width=int(1.6 * s))
+
+        _make_icon_img(20, 18, draw_sunrise).save(idir / "sunrise.png", optimize=True)
+
+        def draw_distance(d, s, c=col):
+            d.ellipse([2 * s, 11.5 * s, 6 * s, 15.5 * s], fill=c)
+            d.ellipse([12 * s, 2.5 * s, 16 * s, 6.5 * s], outline=c, width=int(1.7 * s))
+            d.line(
+                [(4.5 * s, 12.2 * s), (7.5 * s, 7.5 * s), (10.5 * s, 10.5 * s), (13.2 * s, 5.8 * s)],
+                fill=c, width=int(1.8 * s), joint="curve",
+            )
+
+        _make_icon_img(18, 18, draw_distance).save(idir / "distance.png", optimize=True)
+
+        def draw_heart(d, s, c=col):
+            pts = [
+                (9 * s, 15.6 * s), (2.4 * s, 9.2 * s), (2.2 * s, 5.8 * s), (4.5 * s, 3.4 * s),
+                (7.4 * s, 3.6 * s), (9 * s, 5.8 * s), (10.6 * s, 3.6 * s), (13.5 * s, 3.4 * s),
+                (15.8 * s, 5.8 * s), (15.6 * s, 9.2 * s),
+            ]
+            d.polygon(pts, fill=c)
+
+        _make_icon_img(18, 18, draw_heart).save(idir / "heart.png", optimize=True)
+
+        def draw_batt_low(d, s, c=col):
+            d.rounded_rectangle([1.5 * s, 4.5 * s, 14.5 * s, 13.5 * s], radius=2.0 * s, outline=c, width=int(1.6 * s))
+            d.rectangle([15.2 * s, 7.2 * s, 17.0 * s, 10.8 * s], fill=c)
+            d.rectangle([3.8 * s, 6.8 * s, 7.0 * s, 11.2 * s], fill=c)
+            d.rectangle([8.2 * s, 6.8 * s, 11.4 * s, 11.2 * s], fill=c)
+
+        _make_icon_img(18, 18, draw_batt_low).save(idir / "battery_low.png", optimize=True)
+
+        def draw_altitude(d, s, c=col):
+            d.line([(1 * s, 13 * s), (6.5 * s, 3 * s), (11.5 * s, 13 * s)], fill=c, width=int(2.1 * s), joint="curve")
+            d.line([(9.5 * s, 9.5 * s), (12.8 * s, 5.2 * s), (17 * s, 13 * s)], fill=c, width=int(2.0 * s), joint="curve")
+            d.line([(1 * s, 13.5 * s), (17 * s, 13.5 * s)], fill=c, width=int(1.6 * s))
+
+        _make_icon_img(18, 16, draw_altitude).save(idir / "altitude.png", optimize=True)
+
+        # 7. Hybrid Charge IMG_LEVEL 21 frames (0..100% in 5% steps)
+        hdir = tdir / "hybrid"
+        for i in range(HYBRID_FRAMES):
+            level = i * 100.0 / (HYBRID_FRAMES - 1)
+            full = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+            if i > 0:
+                draw_zepp_arc(full, CX, CY, 201, 218, 142, level, 6, col)
+            full.crop((bx, by, bx + bw, by + bh)).save(hdir / f"{i}.png", optimize=True)
+
+
+def paste_digit_string(
+    canvas: Image.Image,
+    folder: Path,
+    text: str,
+    x: int,
+    y: int,
+    space: int = 1,
+    align: str = "left",
+    deg_path: Path = None,
+):
     glyphs = []
     for ch in text:
         if ch == "-":
             p = folder / "minus.png"
         elif ch == "°":
-            p = folder / "deg.png"
+            p = deg_path if deg_path is not None else folder / "deg.png"
         elif ch == ":":
             p = folder / "colon.png"
         else:
@@ -774,7 +767,6 @@ def paste_digit_string(canvas: Image.Image, folder: Path, text: str, x: int, y: 
 
 
 def measure_aod_opr(canvas: Image.Image) -> float:
-    """Calculate exact On-Pixel Ratio (%) inside the circular 480x480 AMOLED screen."""
     px = canvas.load()
     lit = 0
     total = 0
@@ -791,8 +783,7 @@ def measure_aod_opr(canvas: Image.Image) -> float:
     return (lit / float(total)) * 100.0
 
 
-def render_clock_into(canvas: Image.Image, metrics: dict, time_str: str, sec_str: str, is_aod: bool):
-    """Render optically centered HH:MM (+ SS when normal) matching watchface/index.js exact math."""
+def render_clock_into(canvas: Image.Image, metrics: dict, time_str: str, sec_str: str, is_aod: bool, theme_key: str = "magma"):
     gset = metrics["clockAod"] if is_aod else metrics["clock"]
     chars = list(time_str)
     gap = 4
@@ -802,13 +793,17 @@ def render_clock_into(canvas: Image.Image, metrics: dict, time_str: str, sec_str
         start_x = round((W - hhmm_w) / 2)
     else:
         sec_w = metrics["seconds"][sec_str[0]]["w"] + metrics["seconds"][sec_str[1]]["w"] + 1
-        total_w = hhmm_w + 10 + sec_w
+        total_w = hhmm_w + 9 + sec_w
         start_x = round((W - total_w) / 2)
 
     cur_x = start_x
     clock_y = 188
     for c in chars:
-        im = Image.open(ASSETS_DIR / gset[c]["src"]).convert("RGBA")
+        if c == ":":
+            src_rel = f"themes/{theme_key}/{'colon_aod.png' if is_aod else 'colon.png'}"
+        else:
+            src_rel = gset[c]["src"]
+        im = Image.open(ASSETS_DIR / src_rel).convert("RGBA")
         canvas.alpha_composite(im, (cur_x, clock_y))
         cur_x += gset[c]["w"] + gap
 
@@ -816,105 +811,155 @@ def render_clock_into(canvas: Image.Image, metrics: dict, time_str: str, sec_str
         sx = cur_x - gap + 9
         sy = 250
         for sc in sec_str:
-            im = Image.open(ASSETS_DIR / metrics["seconds"][sc]["src"]).convert("RGBA")
+            im = Image.open(ASSETS_DIR / "themes" / theme_key / "sec" / f"{sc}.png").convert("RGBA")
             canvas.alpha_composite(im, (sx, sy))
             sx += metrics["seconds"][sc]["w"] + 1
 
 
-def generate_previews(
+def render_normal_frame(
     bg: Image.Image,
     metrics: dict,
-    tick_img: Image.Image = None,
-    card_imgs: dict = None,
-    preview_heading: float = 0.0,
-):
-    """Generate realistic 480x480 Normal & AOD previews + 324x324 icon.png and verify AOD OPR."""
+    tick_img: Image.Image,
+    white_cards: dict,
+    theme: dict,
+    preview_heading: float = 330.0,
+) -> Image.Image:
+    tkey = theme["key"]
+    col = theme["rgba"]
+    tdir = ASSETS_DIR / "themes" / tkey
+    idir = tdir / "icons"
+
     f_date = ImageFont.truetype(FONT_BOLD, 18)
     f_alt = ImageFont.truetype(FONT_SANS_BOLD, 18)
     f_label = ImageFont.truetype(FONT_SANS_BOLD, 12)
     f_metric = ImageFont.truetype(FONT_SANS_BOLD, 19)
     f_stress = ImageFont.truetype(FONT_BOLD, 22)
 
-    # --- NORMAL PREVIEW (10:09:36) ---
     normal = Image.new("RGBA", (W, H), (0, 0, 0, 0))
     normal.alpha_composite(bg)
-    if tick_img is not None:
-        for offset_deg in (45.0, 135.0, 225.0, 315.0):
-            screen_deg = (offset_deg - preview_heading + 360.0) % 360.0
-            rad = math.radians(screen_deg - 90.0)
-            rot = tick_img.rotate(-screen_deg, resample=Image.Resampling.BICUBIC)
-            px = int(round(CX + math.cos(rad) * COMPASS_TICK_RADIUS - rot.width / 2.0))
-            py = int(round(CY + math.sin(rad) * COMPASS_TICK_RADIUS - rot.height / 2.0))
-            normal.alpha_composite(rot, (px, py))
-    if card_imgs:
-        for letter, offset_deg, _fname, cw, ch, _fs, _col in COMPASS_CARDINAL_SPECS:
-            screen_deg = (offset_deg - preview_heading + 360.0) % 360.0
-            rad = math.radians(screen_deg - 90.0)
-            px = int(round(CX + math.cos(rad) * COMPASS_LABEL_RADIUS - cw / 2.0))
-            py = int(round(CY + math.sin(rad) * COMPASS_LABEL_RADIUS - ch / 2.0))
-            normal.alpha_composite(card_imgs[letter], (px, py))
+
+    d = ImageDraw.Draw(normal)
+    for y_line in (172, 308):
+        d.rectangle([68, y_line - 1, 76, y_line], fill=col)
+        d.rectangle([404, y_line - 1, 412, y_line], fill=col)
+    for y_dot in (135, 345):
+        d.ellipse([CX - 2, y_dot - 2, CX + 2, y_dot + 2], fill=col)
+    normal.alpha_composite(Image.open(tdir / "lubber.png").convert("RGBA"), (232, 23))
+
+    for offset_deg in (45.0, 135.0, 225.0, 315.0):
+        screen_deg = (offset_deg - preview_heading + 360.0) % 360.0
+        rad = math.radians(screen_deg - 90.0)
+        rot = tick_img.rotate(-screen_deg, resample=Image.Resampling.BICUBIC)
+        px = int(round(CX + math.cos(rad) * COMPASS_TICK_RADIUS - rot.width / 2.0))
+        py = int(round(CY + math.sin(rad) * COMPASS_TICK_RADIUS - rot.height / 2.0))
+        normal.alpha_composite(rot, (px, py))
+
+    n_img = Image.open(tdir / "n.png").convert("RGBA")
+    for letter, offset_deg, _fname, cw, ch, _fs in COMPASS_CARDINAL_SPECS:
+        screen_deg = (offset_deg - preview_heading + 360.0) % 360.0
+        rad = math.radians(screen_deg - 90.0)
+        px = int(round(CX + math.cos(rad) * COMPASS_LABEL_RADIUS - cw / 2.0))
+        py = int(round(CY + math.sin(rad) * COMPASS_LABEL_RADIUS - ch / 2.0))
+        normal.alpha_composite(n_img if letter == "N" else white_cards[letter], (px, py))
+
     d = ImageDraw.Draw(normal)
 
-    # Top Stress Arc (0° = 12 o'clock, -38° to +38°, r = 201)
     draw_zepp_arc(normal, CX, CY, 201, -38, 38, 100, 6, C_HAIRLINE)
-    draw_zepp_arc(normal, CX, CY, 201, -38, 38, 32, 6, C_ACCENT)
+    draw_zepp_arc(normal, CX, CY, 201, -38, 38, 32, 6, col)
     d.text((CX, 50), "STRESS", font=f_label, fill=C_MID_GRAY, anchor="mt")
     d.text((CX, 65), "32", font=f_stress, fill=C_WHITE, anchor="mt")
 
-    # Upper-Left: Temperature block
-    normal.alpha_composite(Image.open(ASSETS_DIR / "icons" / "thermo.png"), (78, 111))
-    paste_digit_string(normal, ASSETS_DIR / "digits_md", "14°", 102, 107, space=1)
+    normal.alpha_composite(Image.open(idir / "thermo.png"), (78, 111))
+    paste_digit_string(normal, ASSETS_DIR / "digits_md", "14°", 102, 107, space=1, deg_path=tdir / "deg_md.png")
     normal.alpha_composite(Image.open(ASSETS_DIR / "icons" / "temp_min.png"), (78, 142))
     paste_digit_string(normal, ASSETS_DIR / "digits_sm", "7°", 91, 139, space=1)
     d.text((120, 140), "/", font=ImageFont.truetype(FONT_SANS_REG, 16), fill=C_MID_GRAY)
-    normal.alpha_composite(Image.open(ASSETS_DIR / "icons" / "temp_max.png"), (131, 142))
-    paste_digit_string(normal, ASSETS_DIR / "digits_sm_hi", "19°", 144, 139, space=1)
+    normal.alpha_composite(Image.open(idir / "temp_max.png"), (131, 142))
+    paste_digit_string(normal, ASSETS_DIR / "digits_sm_hi", "19°", 144, 139, space=1, deg_path=tdir / "deg_sm.png")
 
-    # Upper-Right: Sunrise & Sunset block
-    normal.alpha_composite(Image.open(ASSETS_DIR / "icons" / "sunrise.png"), (284, 111))
+    normal.alpha_composite(Image.open(idir / "sunrise.png"), (284, 111))
     paste_digit_string(normal, ASSETS_DIR / "digits_sm_hi", "07:38", 310, 110, space=1)
     normal.alpha_composite(Image.open(ASSETS_DIR / "icons" / "sunset.png"), (284, 140))
     paste_digit_string(normal, ASSETS_DIR / "digits_sm", "16:45", 310, 139, space=1)
 
-    # Central Band:
-    #   - Date centered EXACTLY on the interrupted top divider (y = 172)
-    #   - Enlarged 106px HH:MM + 36px SS
-    #   - Altitude (mountain icon + meters) centered EXACTLY on the interrupted bottom divider (y = 308)
     d.text((CX, 172), "GIO 17 DIC", font=f_date, fill=C_LIGHT_GRAY, anchor="mm")
-    render_clock_into(normal, metrics, "10:09", "36", is_aod=False)
-    normal.alpha_composite(Image.open(ASSETS_DIR / "icons" / "altitude.png"), (190, 300))
+    render_clock_into(normal, metrics, "10:09", "36", is_aod=False, theme_key=tkey)
+    normal.alpha_composite(Image.open(idir / "altitude.png"), (190, 300))
     d.text((213, 308), "1,240 m", font=f_alt, fill=C_WHITE, anchor="lm")
 
-    # Lower-Left: Daily Distance & Steps
-    normal.alpha_composite(Image.open(ASSETS_DIR / "icons" / "distance.png"), (76, 326))
+    normal.alpha_composite(Image.open(idir / "distance.png"), (76, 326))
     d.text((100, 324), "6.8 km", font=f_metric, fill=C_WHITE)
     normal.alpha_composite(Image.open(ASSETS_DIR / "icons" / "steps.png"), (76, 355))
     d.text((100, 353), "8,940", font=f_metric, fill=C_LIGHT_GRAY)
 
-    # Lower-Right: Heart Rate & Battery
-    normal.alpha_composite(Image.open(ASSETS_DIR / "icons" / "heart.png"), (284, 326))
+    normal.alpha_composite(Image.open(idir / "heart.png"), (284, 326))
     d.text((308, 324), "64 bpm", font=f_metric, fill=C_WHITE)
     normal.alpha_composite(Image.open(ASSETS_DIR / "icons" / "battery.png"), (284, 355))
     d.text((308, 353), "86%", font=f_metric, fill=C_LIGHT_GRAY)
 
-    # Bottom Hybrid Charge Arc (180° = 6 o'clock, 218° -> 142° left-to-right, r = 201)
     paste_digit_string(normal, ASSETS_DIR / "digits_md", "82", CX, 385, space=1, align="center")
     d.text((CX, 415), "HYBRID CHARGE", font=f_label, fill=C_MID_GRAY, anchor="mt")
     draw_zepp_arc(normal, CX, CY, 201, 218, 142, 100, 6, C_HAIRLINE)
-    draw_zepp_arc(normal, CX, CY, 201, 218, 142, 82, 6, C_ACCENT)
+    draw_zepp_arc(normal, CX, CY, 201, 218, 142, 82, 6, col)
 
-    normal.save(DOCS_DIR / "preview-normal.png", optimize=True)
+    return normal
 
-    # Export 324x324 picker thumbnail icon.png (official T-Rex 3 Pro 48mm preview size)
-    icon_324 = normal.resize((324, 324), Image.Resampling.LANCZOS)
-    icon_324.save(ASSETS_DIR / "icon.png", optimize=True)
 
-    # --- AOD PREVIEW (10:09 & worst-case 88:88 OPR check) ---
+def generate_editor_and_previews(bg: Image.Image, metrics: dict, tick_img: Image.Image, white_cards: dict):
+    edir = ASSETS_DIR / "editor"
+    edir.mkdir(parents=True, exist_ok=True)
+
+    mask_img = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    ImageDraw.Draw(mask_img).ellipse([2, 2, W - 2, H - 2], fill=(0, 0, 0, 190))
+    mask_img.save(edir / "mask.png", optimize=True)
+
+    sel_sz = 260
+    for fname, col, wd in [("select.png", (255, 255, 255, 235), 4), ("unselect.png", (110, 110, 110, 160), 2)]:
+        fr = Image.new("RGBA", (sel_sz * 2, sel_sz * 2), (0, 0, 0, 0))
+        ImageDraw.Draw(fr).ellipse([4, 4, sel_sz * 2 - 4, sel_sz * 2 - 4], outline=col, width=wd * 2)
+        fr.resize((sel_sz, sel_sz), Image.Resampling.LANCZOS).save(edir / fname, optimize=True)
+
+    tw, th = 240, 36
+    tips = Image.new("RGBA", (tw * 2, th * 2), (0, 0, 0, 0))
+    ImageDraw.Draw(tips).rounded_rectangle(
+        [2, 2, tw * 2 - 2, th * 2 - 2], radius=34, fill=(18, 18, 18, 230), outline=(72, 72, 72, 255), width=2
+    )
+    tips.resize((tw, th), Image.Resampling.LANCZOS).save(edir / "tips.png", optimize=True)
+
+    theme_frames = {}
+    for t in THEMES:
+        frame = render_normal_frame(bg, metrics, tick_img, white_cards, t, preview_heading=330.0)
+        theme_frames[t["key"]] = frame
+        frame.resize((sel_sz, sel_sz), Image.Resampling.LANCZOS).save(edir / f"theme_{t['key']}.png", optimize=True)
+
+    magma_frame = theme_frames["magma"]
+    magma_frame.save(DOCS_DIR / "preview-normal.png", optimize=True)
+    magma_frame.resize((324, 324), Image.Resampling.LANCZOS).save(ASSETS_DIR / "icon.png", optimize=True)
+
+    cell = 260
+    pad = 24
+    label_h = 28
+    grid_w = pad * 4 + cell * 3
+    grid_h = pad * 3 + (cell + label_h) * 2
+    grid = Image.new("RGBA", (grid_w, grid_h), (8, 8, 8, 255))
+    gd = ImageDraw.Draw(grid)
+    f_cap = ImageFont.truetype(FONT_BOLD, 16)
+    for idx, t in enumerate(THEMES):
+        row, col_i = divmod(idx, 3)
+        gx = pad + col_i * (cell + pad)
+        gy = pad + row * (cell + label_h + pad)
+        mini = theme_frames[t["key"]].resize((cell, cell), Image.Resampling.LANCZOS)
+        grid.alpha_composite(mini, (gx, gy))
+        gd.text((gx + cell // 2, gy + cell + 6), t["name"], font=f_cap, fill=t["rgba"], anchor="mt")
+    grid.save(DOCS_DIR / "preview-themes.png", optimize=True)
+
+    f_date = ImageFont.truetype(FONT_BOLD, 18)
+
     def build_aod_frame(t_str: str) -> Image.Image:
         aod = Image.new("RGBA", (W, H), (0, 0, 0, 255))
         ad = ImageDraw.Draw(aod)
         ad.text((CX, 172), "GIO 17 DIC", font=f_date, fill=(154, 154, 154, 255), anchor="mm")
-        render_clock_into(aod, metrics, t_str, "", is_aod=True)
+        render_clock_into(aod, metrics, t_str, "", is_aod=True, theme_key="magma")
         return aod
 
     aod_1009 = build_aod_frame("10:09")
@@ -922,7 +967,6 @@ def generate_previews(
     opr_1009 = measure_aod_opr(aod_1009)
     opr_8888 = measure_aod_opr(aod_8888)
 
-    # Apply circular mask to docs/preview-aod.png for nice presentation
     mask = Image.new("L", (W * 2, H * 2), 0)
     ImageDraw.Draw(mask).ellipse([4, 4, W * 2 - 4, H * 2 - 4], fill=255)
     mask_1x = mask.resize((W, H), Image.Resampling.LANCZOS)
@@ -936,17 +980,17 @@ def generate_previews(
 
 def main():
     ensure_dirs()
-    print("Generating topographic @isoipse_minimal_nero background...")
+    print("Generating theme-neutral topographic @isoipse_minimal_nero background...")
     bg = generate_background()
-    print("Generating bitmap clock (96px), AOD, and metric glyphs...")
+    print("Generating bitmap clock (106px), AOD, and metric glyphs...")
     metrics = generate_glyphs()
-    print("Generating minimal vector icons...")
-    generate_icons()
-    print("Generating lightweight compass (20x20 45° ticks + upright N/E/S/W) + Hybrid Charge frames...")
-    tick_img, card_imgs = generate_compass_assets()
-    generate_hybrid_frames()
-    print("Generating Normal & AOD previews + 324x324 icon.png...")
-    generate_previews(bg, metrics, tick_img, card_imgs, preview_heading=330.0)
+    print("Generating shared neutral icons & compass sprites...")
+    generate_neutral_icons()
+    tick_img, white_cards = generate_shared_compass_assets()
+    print(f"Generating accent sprite packs for {len(THEMES)} selectable color themes...")
+    generate_theme_assets()
+    print("Generating Watchface Edit UI assets, 6-theme previews, AOD preview & icon.png...")
+    generate_editor_and_previews(bg, metrics, tick_img, white_cards)
     print("All assets generated successfully!")
 
 

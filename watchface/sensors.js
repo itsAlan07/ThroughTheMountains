@@ -42,7 +42,13 @@ function clamp(val, min, max) {
   return Math.max(min, Math.min(max, val))
 }
 
-export function createSensorController(widgets) {
+export function createSensorController(widgets, activeTheme, themeAssets) {
+  const accentColor = (activeTheme && activeTheme.hex !== undefined) ? activeTheme.hex : COLORS.ACCENT
+  const colonNormalSrc = (themeAssets && themeAssets.colon) || 'themes/magma/colon.png'
+  const colonAodSrc = (themeAssets && themeAssets.colonAod) || 'themes/magma/colon_aod.png'
+  const secPrefix = (themeAssets && themeAssets.secPrefix) || 'themes/magma/sec'
+  const batteryLowSrc = (themeAssets && themeAssets.icons && themeAssets.icons.BATTERY_LOW) || 'themes/magma/icons/battery_low.png'
+
   const state = {
     timeSensor: null,
     stressSensor: null,
@@ -84,7 +90,7 @@ export function createSensorController(widgets) {
     }
   }
 
-  function renderClockSprites(digitWidgets, gset, timeChars, startX) {
+  function renderClockSprites(digitWidgets, gset, timeChars, startX, colonSrc) {
     let curX = startX
     for (let i = 0; i < digitWidgets.length; i++) {
       const ch = timeChars[i]
@@ -100,7 +106,7 @@ export function createSensorController(widgets) {
         y: LAYOUT.CLOCK_Y,
         w: m.w,
         h: m.h,
-        src: m.src,
+        src: ch === ':' ? colonSrc : m.src,
         visible: true,
       })
       curX += m.w + LAYOUT.CLOCK_GAP
@@ -159,14 +165,14 @@ export function createSensorController(widgets) {
         1
 
       const normalStartX = Math.round((SCREEN.W - (hhmmW + LAYOUT.SEC_GAP + secW)) / 2)
-      const afterHhmmX = renderClockSprites(widgets.clockNormal, GLYPH_METRICS.clock, chars, normalStartX)
+      const afterHhmmX = renderClockSprites(widgets.clockNormal, GLYPH_METRICS.clock, chars, normalStartX, colonNormalSrc)
 
       // Position seconds container right beside HH:MM
       state.secStartX = afterHhmmX - LAYOUT.CLOCK_GAP + LAYOUT.SEC_GAP
 
       // Center AOD HH:MM cleanly without seconds
       const aodStartX = Math.round((SCREEN.W - hhmmW) / 2)
-      renderClockSprites(widgets.clockAod, GLYPH_METRICS.clockAod, chars, aodStartX)
+      renderClockSprites(widgets.clockAod, GLYPH_METRICS.clockAod, chars, aodStartX, colonAodSrc)
 
       // Update Date (Normal & AOD) — no calendar icon, no extra text
       const dateStr = formatDateString(ts)
@@ -186,7 +192,7 @@ export function createSensorController(widgets) {
             y: LAYOUT.SEC_Y,
             w: sm.w,
             h: sm.h,
-            src: sm.src,
+            src: `${secPrefix}/${secStr[i]}.png`,
             visible: true,
           })
           sx += sm.w + 1
@@ -219,7 +225,7 @@ export function createSensorController(widgets) {
         start_angle: ARCS.STRESS.start_angle,
         end_angle: ARCS.STRESS.end_angle,
         line_width: ARCS.STRESS.line_width,
-        color: COLORS.ACCENT,
+        color: accentColor,
         level: valid ? clamp(Math.round(val), 0, 100) : 0,
       })
     }
@@ -279,7 +285,7 @@ export function createSensorController(widgets) {
         y: LAYOUT.BATT_ICON.y,
         w: LAYOUT.BATT_ICON.w,
         h: LAYOUT.BATT_ICON.h,
-        src: isLow ? ICONS.BATTERY_LOW : ICONS.BATTERY,
+        src: isLow ? batteryLowSrc : ICONS.BATTERY,
       })
     }
   }
