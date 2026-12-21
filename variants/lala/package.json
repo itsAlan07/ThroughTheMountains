@@ -1,0 +1,23 @@
+{
+  "name": "lala",
+  "version": "0.1.0",
+  "description": "Zepp OS watchface ThroughTheMountains (@isoipse_minimal_nero) for Amazfit T-Rex 3 Pro 48mm",
+  "private": true,
+  "scripts": {
+    "assets": "python3 scripts/generate_assets.py",
+    "build": "zeus build --target \"Amazfit T-Rex 3 Pro (48mm)\"",
+    "preview:local": "zeus preview --local --target \"Amazfit T-Rex 3 Pro (48mm)\"",
+    "preview:cloud": "zeus preview --target \"Amazfit T-Rex 3 Pro (48mm)\"",
+    "qr": "python3 scripts/generate_qr.py"
+  },
+  "keywords": [
+    "zepp-os",
+    "watchface",
+    "amazfit",
+    "t-rex-3-pro",
+    "amoled",
+    "topographic"
+  ],
+  "author": "itsAlan07",
+  "license": "MIT"
+}
