@@ -137,27 +137,34 @@ ThroughTheMountains/
 ├── scripts/
 │   ├── generate_assets.py      # Pipeline Python/Pillow (isoipse, ghiera, glifi, OPR AOD, preview)
 │   ├── generate_qr.py          # Estrazione .zpk/.zab e generazione QR PNG
-│   └── test_watchface.mjs      # Test offline runtime (fallback, asset, touch, 0 memory leak)
-├── docs/                       # Preview Normal/AOD e QR Code installazione v0.1
-└── dist/                       # Pacchetti compilati v0.1 (.zab e .zpk)
+│   ├── test_watchface.mjs      # Test offline runtime (fallback, asset, touch, 0 memory leak)
+│   ├── new_variant.py          # Scaffold di una nuova variante grafica in variants/<slug>/
+│   └── build_variant.sh        # Pipeline one-shot: asset -> test -> zeus build -> .zab/.zpk + QR
+├── docs/                       # Preview Normal/AOD/6 temi e QR Code installazione v0.1
+├── dist/                       # Pacchetti compilati v0.1 (.zab e .zpk)
+└── variants/                   # Eventuali fork grafiche indipendenti (ciascuna con appId e QR dedicati)
 ```
 
 ---
 
-## Build da Sorgente
+## Build da Sorgente & Creazione Varianti Grafiche
+
+### Build one-shot della watchface principale
+```bash
+bash scripts/build_variant.sh
+```
+
+### Creare una nuova variante grafica (watchface separata sullo stesso orologio)
+Ogni variante riusa l'intero motore collaudato (`zos-compat.js`, `sensors.js`, `actions.js`) ma vive isolata in `variants/<slug>/` con proprio **`appId` unico**, proprio `.zab`/`.zpk` e proprio **QR code**:
 
 ```bash
-# 1. Rigenera asset grafici, glifi, preview e verifica OPR AOD
-python3 scripts/generate_assets.py
+# 1. Crea la nuova variante clonando la base con appId e appName dedicati
+python3 scripts/new_variant.py --slug alpine-hud --name "AlpineHUD" --app-id 1142300
 
-# 2. Esegui i test runtime offline
-node scripts/test_watchface.mjs
+# 2. Personalizza solo la grafica (variants/alpine-hud/watchface/theme.js e scripts/generate_assets.py)
 
-# 3. Compila con Zeus CLI per Amazfit T-Rex 3 Pro (48mm)
-zeus build --target "Amazfit T-Rex 3 Pro (48mm)"
-
-# 4. Estrai .zpk/.zab versionati e aggiorna il QR code
-python3 scripts/generate_qr.py
+# 3. Genera asset, testa, compila con Zeus CLI ed esporta .zab/.zpk + QR in un solo comando
+bash scripts/build_variant.sh variants/alpine-hud
 ```
 
 ---
