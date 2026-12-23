@@ -2,7 +2,7 @@
   "configVersion": "v3",
   "app": {
     "appId": 1142301,
-    "appName": "Expedition Open",
+    "appName": "HAWK",
     "appType": "watchface",
     "version": {
       "code": 1,
@@ -10,7 +10,7 @@
     },
     "icon": "icon.png",
     "vender": "itsAlan07",
-    "description": "Expedition Open (Variante C) — open topographic watchface for Amazfit T-Rex 3 Pro 48mm with segmented Stress & Hybrid Charge arcs, live compass bezel, biometrics, weather, sun times, and 6 selectable color themes."
+    "description": "HAWK — open topographic watchface for Amazfit T-Rex 3 Pro 48mm with segmented Stress & Hybrid Charge arcs, live compass bezel, biometrics, weather, sun times, and 6 selectable color themes."
   },
   "permissions": [
     "data:user.hd.heart_rate",
@@ -58,16 +58,16 @@
   },
   "i18n": {
     "en-US": {
-      "appName": "Expedition Open"
+      "appName": "HAWK"
     },
     "it-IT": {
-      "appName": "Expedition Open"
+      "appName": "HAWK"
     },
     "zh-CN": {
-      "appName": "Expedition Open"
+      "appName": "HAWK"
     },
     "zh-TW": {
-      "appName": "Expedition Open"
+      "appName": "HAWK"
     }
   },
   "defaultLanguage": "it-IT"

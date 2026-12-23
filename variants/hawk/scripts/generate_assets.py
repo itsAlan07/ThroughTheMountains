@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Asset generator for Expedition Open (Variante C) v0.1 (Zepp OS Watchface).
+Asset generator for HAWK v0.1 (Zepp OS Watchface).
 Target: Amazfit T-Rex 3 Pro 48mm (480x480 circular AMOLED).
 Visual style: Open Matte Black Topographic + Segmented Stress/Hybrid Arcs + Perimeter Compass Bezel
 
@@ -1143,7 +1143,7 @@ def generate_editor_and_previews(bg: Image.Image, metrics: dict, white_cards: di
 
 def main():
     ensure_dirs()
-    print("Generating Expedition Open matte black + sparse light-gray isoipse background...")
+    print("Generating HAWK matte black + sparse light-gray isoipse background...")
     bg = generate_background()
     print("Generating bold 98px clock, AOD, and metric glyphs...")
     metrics = generate_glyphs()

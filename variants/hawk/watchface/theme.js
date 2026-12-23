@@ -1,5 +1,5 @@
 /**
- * Visual tokens, coordinates, and bitmap font maps for Expedition Open (Variante C) v0.1.
+ * Visual tokens, coordinates, and bitmap font maps for HAWK v0.1.
  * Style: Open Matte Black Topographic + Segmented Arcs + Perimeter Compass Bezel
  * Target: Amazfit T-Rex 3 Pro 48mm (480x480 circular AMOLED, designWidth: 480)
  */

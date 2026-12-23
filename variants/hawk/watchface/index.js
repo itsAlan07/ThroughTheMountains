@@ -1,5 +1,5 @@
 /**
- * Expedition Open (Variante C) v0.1 — Zepp OS Watchface Entry Point
+ * HAWK v0.1 — Zepp OS Watchface Entry Point
  * Target : Amazfit T-Rex 3 Pro 48mm (480x480 circular AMOLED, API_LEVEL 4.2 / Zepp OS 5.0)
  * Style  : Open Topographic Matte Black + Segmented Stress/Hybrid Arcs + 6 native selectable color themes
  */

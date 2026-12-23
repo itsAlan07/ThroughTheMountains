@@ -1,7 +1,7 @@
 {
-  "name": "expedition-open",
+  "name": "hawk",
   "version": "0.1.0",
-  "description": "Zepp OS watchface ThroughTheMountains (@isoipse_minimal_nero) for Amazfit T-Rex 3 Pro 48mm",
+  "description": "Zepp OS watchface HAWK for Amazfit T-Rex 3 Pro 48mm",
   "private": true,
   "scripts": {
     "assets": "python3 scripts/generate_assets.py",

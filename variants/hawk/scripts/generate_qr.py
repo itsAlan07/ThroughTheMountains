@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
-Export the latest Zeus CLI .zab/.zpk for variant `expedition-open` and generate a scannable
-Zepp App Developer Mode QR code pointing to GitHub raw (`main/variants/expedition-open/dist/`).
+Export the latest Zeus CLI .zab/.zpk for variant `hawk` and generate a scannable
+Zepp App Developer Mode QR code pointing to GitHub raw (`main/variants/hawk/dist/`).
 """
 
 import os
@@ -13,7 +13,7 @@ import qrcode
 ROOT = Path(__file__).resolve().parent.parent
 DIST_DIR = ROOT / "dist"
 DOCS_DIR = ROOT / "docs"
-SLUG = "expedition-open"
+SLUG = "hawk"
 VERSION = "v0.1"
 RAW_URL = f"https://raw.githubusercontent.com/itsAlan07/ThroughTheMountains/main/variants/{SLUG}/dist/{SLUG}-{VERSION}.zpk"
 ZPK_QR_URI = RAW_URL.replace("https://", "zpkd1://", 1)
